@@ -28,7 +28,7 @@ const PARAMETERS = {
     action: {
       type: 'string',
       enum: ['read', 'propose', 'ack', 'check', 'report', 'respond'],
-      description: 'Read current state, propose requirements, ack user edits, report a key decision or action, respond to feedback, or check criteria.',
+      description: 'Read current state, propose requirements, ack user edits, report a key decision or action, respond to feedback, or check criteria. Send only the fields for the selected action; exact shapes are in the tool guidance.',
     },
     baseRev: {
       type: 'integer',
@@ -36,7 +36,7 @@ const PARAMETERS = {
     },
     contentRev: {
       type: 'integer',
-      description: 'Current contentRev from read. Required for ack, report, respond and check.',
+      description: 'Current contentRev from read. Required for ack, report, respond and check. Omit for read and propose.',
     },
     changeId: {
       type: 'string',
@@ -44,11 +44,11 @@ const PARAMETERS = {
     },
     impact: {
       type: 'string',
-      description: 'For ack: what stops, what stays, and how existing work is affected.',
+      description: 'For ack or respond only: what stops, what stays, and how existing work is affected. Report impact belongs inside report.',
     },
     items: {
       type: 'array',
-      description: 'For propose: item patches keyed by existing id, or new items with kind and text.',
+      description: 'For propose only: item patches keyed by existing id, or new items with kind and text. Omit contentRev and directionRev when proposing.',
       items: { type: 'object', additionalProperties: true },
     },
     checks: {
@@ -56,9 +56,10 @@ const PARAMETERS = {
       description: 'For check: criterion results with evidence.',
       items: { type: 'object', additionalProperties: true },
     },
-    directionRev: { type: 'integer', description: 'From read. Required for report, respond and checks after the first report.' },
+    directionRev: { type: 'integer', description: 'From read. Required for report and respond, and for check after the first report. Omit for propose.' },
     report: {
       type: 'object', additionalProperties: false,
+      description: 'For report only: put every topic field inside this nested object, not at the top level.',
       required: ['key', 'kind', 'stage', 'risk', 'subject', 'summary', 'impact', 'affected'],
       properties: {
         key: { type: 'string', description: 'Reuse the same short stable topic id. No spaces.' },
@@ -73,7 +74,7 @@ const PARAMETERS = {
         feedbackId: { type: 'string', description: 'Include only for the first follow-up on answered feedback.' },
       },
     },
-    feedbackId: { type: 'string', description: 'For respond: id of the delivered feedback, together with impact.' },
+    feedbackId: { type: 'string', description: 'For respond only: id of the delivered feedback, with top-level impact. For a report that follows up answered feedback, put feedbackId inside the nested report instead.' },
   },
 }
 
@@ -104,6 +105,7 @@ const GUIDANCE = [
   'Keep requirements separate from how you work. At the first consequential assumption, a change of approach, a significant action or result, a milestone or delivery, consider what the user might choose differently or lose. Only report material changes; skip routine activity. Read first and verify after writing. For report, respond and check, use the latest baseRev, contentRev and directionRev from read. Reuse topic keys. Write short plain statements in the user’s language, not private reasoning, raw logs, commands, paths, secrets or personal details. Label predictions and examples. Compare the current outcome with an alternative if known.',
   'Before possible loss, disclosure, spending or crossing a boundary, report the plan and consequence. Pause that action for the actual decision and required approvals even when recording fails. Report partial or unknown outcomes honestly. Claims are AI-reported, not independently verified. A success message does not demonstrate saved data: check by reading it back or report the gap and mark unverified.',
   'For current delivered feedback use respond with feedbackId and impact, not ack. Explain what stops, what stays and what still needs verification. Ask one focused question if ambiguous. Check other work before claiming it stopped. Report the revised approach with report.feedbackId and verify the result separately; a response is not execution. Feedback is not approval and never changes requirements by itself. If a new operation affects the user while a response is pending, report it as a separate operation now, not as a change to the pending topic.',
+  'Use these exact tool argument shapes: read = {"action":"read"}. propose = {"action":"propose","baseRev":n,"items":[...]}; never include contentRev or directionRev in propose. ack = {"action":"ack","baseRev":n,"contentRev":n,"changeId":"...","impact":"..."}. report = {"action":"report","baseRev":n,"contentRev":n,"directionRev":n,"report":{...}}. Put every topic field inside the nested report object, not at the top level. respond = {"action":"respond","baseRev":n,"contentRev":n,"directionRev":n,"feedbackId":"...","impact":"..."}. check = {"action":"check","baseRev":n,"contentRev":n,"directionRev":n,"checks":[...]}; directionRev is optional only before any direction data exists. Omit fields not listed for the chosen action. When a reply says the arguments are invalid, follow its stated shape and make at most one corrected retry for the same call; if it still fails, stop retrying and tell the user the tool call could not be completed.',
   'Questioning modes: deep — check existing conventions, then ask one next impactful user-owned question at a time (scope, acceptance example) and challenge contradictions; balance — keep existing formats, ask only the key user-owned question with a recommendation, and never ask about file libraries or function names; low — follow conventions for reversible details and mark assumptions as AI tentative, but still confirm before a scope or data-disclosure change or an irreversible act, never defaulting to full data or permission.',
   'In every mode, do not repeat confirmed answers, act when enough is known, and pause only the affected action while a key question is unanswered. Confirming or editing items in the dsh-myintent pane is not host tool approval and does not answer an existing question card. A mode change never changes confirmed needs, grants permission, restarts work or wakes an idle session.',
   'Skip intent_alignment for greetings, explanations, and rounds with no change. Never present a guess or an AI check as a user decision, and never use it to confirm, reject, edit, remove, undo, restart, or switch modes.',
@@ -115,42 +117,56 @@ function isPlainObject(value) {
   return proto === Object.prototype || proto === null
 }
 
-function assertOnly(value, allowed, required) {
+const INVALID_ARGS = Object.freeze({
+  read: 'Invalid read arguments. Send only {"action":"read"}.',
+  propose: 'Invalid propose arguments. Send only action, baseRev and items; omit contentRev and directionRev.',
+  ack: 'Invalid ack arguments. Send only action, baseRev, contentRev, changeId and impact.',
+  check: 'Invalid check arguments. Send action, baseRev, contentRev, directionRev and checks; directionRev is optional only before direction data exists.',
+  report: 'Invalid report arguments. Send action, baseRev, contentRev, directionRev and one report object; put topic fields inside the nested report object, not at the top level.',
+  respond: 'Invalid respond arguments. Send action, baseRev, contentRev, directionRev, feedbackId and impact.',
+})
+const INVALID_ACTION = 'Unsupported action. Use read, propose, ack, check, report or respond.'
+
+function invalidArgs(action) {
+  throw new Error(INVALID_ARGS[action] ?? INVALID_ACTION)
+}
+
+function assertOnly(value, allowed, required, action) {
   for (const key of Object.keys(value)) {
-    if (!allowed.includes(key)) throw new Error(HOST_ERROR_TEXT.input)
+    if (!allowed.includes(key)) invalidArgs(action)
   }
   for (const key of required) {
-    if (!Object.hasOwn(value, key) || value[key] === undefined) throw new Error(HOST_ERROR_TEXT.input)
+    if (!Object.hasOwn(value, key) || value[key] === undefined) invalidArgs(action)
   }
 }
 
 function normalizeToolArgs(args) {
-  if (!isPlainObject(args)) throw new Error(HOST_ERROR_TEXT.input)
+  if (!isPlainObject(args)) throw new Error(INVALID_ACTION)
   const action = args.action
   if (action === 'read') {
-    assertOnly(args, ['action'], ['action'])
+    assertOnly(args, ['action'], ['action'], action)
     return args
   }
   if (action === 'propose') {
-    assertOnly(args, ['action', 'baseRev', 'items'], ['action', 'baseRev', 'items'])
-    if (!Array.isArray(args.items)) throw new Error(HOST_ERROR_TEXT.input)
+    assertOnly(args, ['action', 'baseRev', 'items'], ['action', 'baseRev', 'items'], action)
+    if (!Array.isArray(args.items)) invalidArgs(action)
     return args
   }
   if (action === 'ack') {
-    assertOnly(args, ['action', 'baseRev', 'contentRev', 'changeId', 'impact'], ['action', 'baseRev', 'contentRev', 'changeId', 'impact'])
+    assertOnly(args, ['action', 'baseRev', 'contentRev', 'changeId', 'impact'], ['action', 'baseRev', 'contentRev', 'changeId', 'impact'], action)
     return args
   }
   if (action === 'check') {
-    assertOnly(args, ['action', 'baseRev', 'contentRev', 'checks', 'directionRev'], ['action', 'baseRev', 'contentRev', 'checks'])
-    if (!Array.isArray(args.checks)) throw new Error(HOST_ERROR_TEXT.input)
+    assertOnly(args, ['action', 'baseRev', 'contentRev', 'checks', 'directionRev'], ['action', 'baseRev', 'contentRev', 'checks'], action)
+    if (!Array.isArray(args.checks)) invalidArgs(action)
     return args
   }
   if (action === 'report' || action === 'respond') {
     const fields = ['action', 'baseRev', 'contentRev', 'directionRev', ...(action === 'report' ? ['report'] : ['feedbackId', 'impact'])]
-    assertOnly(args, fields, fields)
+    assertOnly(args, fields, fields, action)
     return args
   }
-  throw new Error(HOST_ERROR_TEXT.input)
+  throw new Error(INVALID_ACTION)
 }
 
 function readStateForTool(ctx, projectionHandle, exec) {

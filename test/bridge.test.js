@@ -471,6 +471,9 @@ test('tool registration includes direction reporting but no user actions', () =>
   assert.match(tool.guidance.text, /enter it manually/u)
   assert.match(tool.guidance.text, /do not continue any action that awaits a necessary decision/u)
   assert.match(tool.guidance.text, /reported, not independently verified/u)
+  assert.match(tool.guidance.text, /never include contentRev or directionRev in propose/u)
+  assert.match(tool.guidance.text, /Put every topic field inside the nested report object/u)
+  assert.match(tool.guidance.text, /make at most one corrected retry for the same call/u)
   assert.deepEqual(Object.keys(tool.parameters.properties), ['action', 'baseRev', 'contentRev', 'changeId', 'impact', 'items', 'checks', 'directionRev', 'report', 'feedbackId'])
   assert.equal(tool.parameters.additionalProperties, false)
   assert.equal(Object.hasOwn(tool.parameters.properties, 'opId'), false)
@@ -478,6 +481,38 @@ test('tool registration includes direction reporting but no user actions', () =>
   for (const action of ['edit', 'confirm', 'reject', 'accept', 'remove', 'undo', 'restart', 'mode', 'resend', 'feedback', 'retryFeedback']) {
     assert.equal(tool.parameters.properties.action.enum.includes(action), false)
   }
+})
+
+test('malformed tool calls name the supported shape without echoing input or changing state', async () => {
+  const host = createHost()
+  host.startRequest('整理合同，不要丢失签名')
+  const before = host.state
+  const wrongPropose = await host.tool({
+    action: 'propose', baseRev: host.state.rev, contentRev: host.state.contentRev,
+    directionRev: 0, items: [{ kind: 'goal', text: '整理合同' }],
+  }, { log: false })
+  assert.equal(wrongPropose.ok, false)
+  assert.match(wrongPropose.error.message, /Invalid propose arguments/u)
+  assert.match(wrongPropose.error.message, /action, baseRev and items/u)
+  assert.match(wrongPropose.error.message, /omit contentRev and directionRev/u)
+  const wrongReport = await host.tool({
+    action: 'report', baseRev: host.state.rev, contentRev: host.state.contentRev, directionRev: 0,
+    key: 'copies', kind: 'operation', stage: 'planned', risk: 'irreversible',
+    subject: '同名合同', summary: '只保留新版', impact: '可能丢失签字页', affected: [],
+    privateEchoProbe: 'do-not-echo-this',
+  }, { log: false })
+  assert.equal(wrongReport.ok, false)
+  assert.match(wrongReport.error.message, /Invalid report arguments/u)
+  assert.match(wrongReport.error.message, /fields inside the nested report object, not at the top level/u)
+  assert.doesNotMatch(wrongReport.error.message, /do-not-echo-this|privateEchoProbe/u)
+  const badCheck = await host.tool({ action: 'check', baseRev: host.state.rev, contentRev: host.state.contentRev }, { log: false })
+  assert.match(badCheck.error.message, /Invalid check arguments.*action, baseRev, contentRev, directionRev and checks/u)
+  const badRespond = await host.tool({ action: 'respond', baseRev: host.state.rev, contentRev: host.state.contentRev, directionRev: 0, feedbackId: 'f' }, { log: false })
+  assert.match(badRespond.error.message, /Invalid respond arguments.*feedbackId and impact/u)
+  const unknown = await host.tool({ action: 'confirm', baseRev: host.state.rev }, { log: false })
+  assert.match(unknown.error.message, /Unsupported action.*read, propose, ack, check, report or respond/u)
+  assert.deepEqual(host.state, before)
+  assert.equal((await host.tool({ action: 'read' })).ok, true)
 })
 
 test('reported actions and human feedback survive projection, resend and delivery without implying success', async () => {
