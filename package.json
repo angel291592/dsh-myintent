@@ -1,6 +1,6 @@
 {
   "name": "dsh-myintent",
-  "version": "2.0.0",
+  "version": "3.0.0",
   "description": "See the key decisions and actions AI records, steer the work, and check what remains unverified.",
   "type": "module",
   "license": "MIT",

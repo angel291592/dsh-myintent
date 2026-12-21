@@ -15,6 +15,11 @@ This project follows semantic versioning from 1.0 onwards; 0.x releases may chan
 
 - 评测报告在 `## 3. Per case` 下新增逐次运行表（结果、末轮状态、决策态、`question_evidence`、`maybe missed`、失败断言），交付对照的逐次运行表也补上末轮状态与提问证据。每次套件运行与 `--rescore` 都会在报告旁写出排序后的 `<日期>-<harness>.sha256` 清单，按 `sha256sum` 格式记录报告用到的每份原始 transcript，方便日后用不入库的原始输出复核已入库报告。
 
+### dsh-myintent 3.0.0 (DeepSeek Harness plugin)
+
+- Added direction records alongside requirements: the AI can report one key choice, consequential action, partial or failed outcome, or missing check; user feedback about the current approach and the AI's response have separate delivery and reply states. The pane and input strip surface the most important consequence, compare the current approach with alternatives, and let the user steer in place or explicitly add a requirement. Requirements stay unchanged when only the approach is adjusted; affected checks return to unverified after relevant changes or unresolved feedback, and an unknown impact blocks overall check results without clearing unrelated checks. Existing v1 records remain readable without batch migration. A conversation that has written v2 records must not be downgraded and continued in an older plugin.
+- 在要求之外新增方向记录：AI 可报告关键选择、重要操作、部分或失败结果、缺少核对；用户的做法反馈与 AI 的回应分别记录送达和回应状态。面板与输入区先呈现最值得关注的后果，对照当前做法与替代方案，并允许就地纠偏或明确新增要求。只调整做法不会改写要求；相关变化或未解决反馈会让核对回到未验证，影响范围不明时暂停整体核对结果但保留无关核对。已有 v1 记录无需批量迁移仍可读取；写入过 v2 记录的对话不要在旧版插件中降级续写。
+
 ### dsh-myintent 2.0.0 (DeepSeek Harness plugin)
 
 - Renamed the public plugin identity to `dsh-myintent` and bumped the package to 2.0.0. The manifest, bundle patch, host entry, locale metadata, client registration, module-facing brand text, release helper, and release workflow tag rule (`dsh-myintent@<version>`) now use the new name. To migrate, remove `dsh-intent-router` and then install `dsh-myintent@2.0.0` in the same profile; `dsh-intent-router` 1.x npm versions, tags, and releases remain as history and are not overwritten. Intent records already in session logs remain usable because the projection name and stored record format are unchanged. The compatibility identifiers `/ir-intent`, `intent_alignment`, `intentRouter`, the `intent-router` tab kind and message source, and the `ir-*` CSS prefix are intentionally kept.

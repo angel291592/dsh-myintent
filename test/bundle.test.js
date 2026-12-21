@@ -201,7 +201,7 @@ function createClientRuntime(options = {}) {
 test('manifest, patch, exports, files and icon form a local DSH bundle', () => {
   const pkg = JSON.parse(read('package.json'))
   assert.equal(pkg.name, 'dsh-myintent')
-  assert.equal(pkg.version, '2.0.0')
+  assert.equal(pkg.version, '3.0.0')
   assert.equal(Object.hasOwn(pkg, 'private'), false)
   assert.equal(pkg.type, 'module')
   assert.equal(pkg.license, 'MIT')
@@ -255,17 +255,18 @@ test('locale resources are bilingual, user-facing only, and icon/detail conventi
   assert.match(npmReadme, /^\*\*AI 干活，你掌舵。看清关键选择和影响，在走偏时改方向。\*\*$/mu)
   assert.equal(npmReadme.includes(zh.meta.description), true)
   assert.equal(npmReadme.includes(en.meta.description), true)
-  for (const copy of ['插件不会拦截、撤销操作', 'The plugin does not block or undo actions', '重登后还在吗', 'signed page', '旧版可能看不到后续记录', 'Do not continue that conversation after downgrading', '当前安装版尚不包含', 'not in the published version']) {
+  for (const copy of ['插件不会拦截、撤销操作', 'The plugin does not block or undo actions', '重登后还在吗', 'signed page', '旧版可能看不到后续记录', 'Do not continue that conversation after downgrading']) {
     assert.ok(npmReadme.includes(copy), copy)
   }
+  assert.doesNotMatch(npmReadme, /in development|not in the published version|尚不包含|正在开发中/u)
   assert.equal(npmReadme.includes('**AI 核对不等于你的验收：插件不替你跑测试，重要事实仍要查原始资料。**'), true)
   assert.equal(npmReadme.includes('**An AI check isn’t your acceptance: the plugin doesn’t run your tests, and important facts still need verification at the source.**'), true)
   assert.equal(npmReadme.includes('npx skills add'), false)
   assert.equal(npmReadme.includes('# dsh-myintent'), true)
-  assert.equal(npmReadme.includes('dsh plugin --profile <profile> add dsh-myintent@2.0.0'), true)
+  assert.equal(npmReadme.includes('dsh plugin --profile <profile> add dsh-myintent@3.0.0'), true)
   assert.equal(npmReadme.includes('dsh plugin --profile <profile> remove dsh-intent-router'), true)
   assert.equal(npmReadme.includes('dsh plugin --profile <配置名> remove dsh-intent-router'), true)
-  assert.equal(npmReadme.includes('dsh plugin --profile <配置名> add dsh-myintent@2.0.0'), true)
+  assert.equal(npmReadme.includes('dsh plugin --profile <配置名> add dsh-myintent@3.0.0'), true)
   assert.equal(npmReadme.includes('empty.waitingBody'), false)
   assert.equal(npmReadme.includes('AI将在行动开始的数分钟内输出对你意图的理解'), true)
   assert.equal(npmReadme.includes('Within a few minutes of the action starting, the AI will output its understanding of your intent'), true)

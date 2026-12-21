@@ -1,7 +1,7 @@
 # dsh-myintent for DeepSeek Harness (plugin)
 
 This page is the module guide for the DeepSeek Harness (DSH) plugin in this repository. The
-plugin in this repository is `dsh-myintent` 2.0.0 (MIT, targeting DeepSeek Harness
+plugin in this repository is `dsh-myintent` 3.0.0 (MIT, targeting DeepSeek Harness
 `^0.3.0-rc.2`). The [npm versions](https://www.npmjs.com/package/dsh-myintent?activeTab=versions)
 and [GitHub releases](https://github.com/angel291592/dsh-myintent/releases) list published artifacts.
 Match the package version to its `dsh-myintent@` tag, not the separate Skill's `v` tags. The
@@ -37,7 +37,7 @@ were checked and installed in isolated profiles under the old package name; the 
 ### Automated releases
 
 Pushing an annotated tag named `dsh-myintent@<stable-version>` (for example
-`dsh-myintent@2.0.0`, without a prerelease suffix) on a commit
+`dsh-myintent@3.0.0`, without a prerelease suffix) on a commit
 already on `main` triggers `.github/workflows/release.yml`. The tag message must contain exactly
 one `pack-content-sha256:<64 hex>` line for the payload, computed by `scripts/release.mjs build`;
 `docs/releases/<tag>.md` supplies the public release notes. The workflow checks the tag commit,
@@ -50,14 +50,13 @@ is stored in the repository. A failed pre-publish check stops before npm receive
 
 ## Intent state
 
-**In development, not in the published version.** This section describes the candidate update on
-`main`. The published `dsh-myintent@2.0.0` does not include direction records, feedback, or the v2
-format; its artifacts and historical verification remain as recorded under
-[Release status](#release-status). Do not claim that installing 2.0.0 provides these capabilities.
+**Version 3.0.0.** This section describes the direction records, feedback, and v2 format added in
+`dsh-myintent@3.0.0`. Published 2.0.0 and earlier do not include these capabilities; their
+artifacts and historical verification remain under [Release status](#release-status).
 
 DSH session logs are the only source of truth. The plugin registers the session projection
-`intentRouter`, with cache state version `2` for this update; earlier sessions and the published
-2.0.0 use version `1`. It does not add session events, call
+`intentRouter`, with cache state version `2` in 3.0.0; 2.0.0 and earlier use version `1`. It does
+not add session events, call
 `appendPluginRecord()`, write repository files, or store a second copy of the conversation.
 
 The public wire view exposes:
@@ -221,11 +220,10 @@ neither state creates or saves a goal.
 
 ## Interface behavior
 
-**In development, not in the published version.** This section describes the candidate interface on
-`main`, checked by source inspection and offline tests with a lightweight React tree. It does not
-establish live rendered pixels, contrast, or screen-reader output. The published 2.0.0 interface is
-not described here; [Release status](#release-status) records only what was actually observed in
-published releases.
+**Version 3.0.0 interface.** Source inspection and offline tests with a lightweight React tree do
+not establish live rendered pixels, contrast, or screen-reader output. [Release status](#release-status)
+records the environment and limits of the checks actually performed for 3.0.0. The earlier 2.0.0
+interface is historical.
 
 The client registers:
 
@@ -346,7 +344,7 @@ old session is written when no main session is on screen.
 ## Data, authority, and privacy
 
 - **Session content stays in DSH.** Intent state, history, evidence references, and impact notes
-  live in the session projection derived from the DSH log. The in-development direction topics,
+  live in the session projection derived from the DSH log. The direction topics,
   archived snapshots, and feedback delivery records are derived there too. The plugin adds no
   analytics, telemetry, external request, or separate content store. Feedback exists only as a
   local draft until sent; once sent, its text and delivery messages become part of DSH session
@@ -526,39 +524,33 @@ plugin screenshots were removed from the repository when the 2.0.0 interface rep
 
 ### Install and inspect
 
-The published release is `dsh-myintent@2.0.0`. The direction and feedback update described above is
-**in development and not in the published version**; do not present the working tree or 2.0.0 as
-already providing it. The inspection steps below verify the published 2.0.0; run equivalent checks
-for a future release only against that verified candidate.
+The current release is `dsh-myintent@3.0.0`. It adds the direction, feedback, and v2 behavior
+described above. Installation checks below are run only against a candidate built from the
+verified commit.
 
-Use a recoverable profile for any trial. Install the published 2.0.0 release with
-`dsh plugin --profile <profile> add dsh-myintent@2.0.0`. To upgrade from `dsh-intent-router`
-1.x, remove the old package first (`dsh plugin --profile <profile> remove dsh-intent-router`),
-then install `dsh-myintent@2.0.0` in the same profile. Records already stored in that older format
-remain usable because the projection name and published v1 record format did not change; this uses
-the existing read path, without rewriting records or batch migration. Do not install both packages
-together.
+Use a recoverable profile for any trial. Install 3.0.0 with
+`dsh plugin --profile <profile> add dsh-myintent@3.0.0`. To upgrade from `dsh-myintent` 2.0.0,
+install 3.0.0 in the same profile; saved records remain readable. To upgrade from
+`dsh-intent-router` 1.x, remove the old package first
+(`dsh plugin --profile <profile> remove dsh-intent-router`), then install
+`dsh-myintent@3.0.0`. No batch migration, record rewriting, or per-conversation feature switch is
+required. Do not install both package names together.
 
-To return the plugin to the previous package line, remove `dsh-myintent` and reinstall
-`dsh-intent-router@1.1.0` (or `dsh-intent-router@1.0.0` for the older line). The older package
-does not include the published 2.0.0 waiting copy or redesigned interface, and none of these old
-releases contains this update. **Uninstalling the plugin is not the same as rolling back a
-conversation:** uninstalling stops its registrations and preserves session logs, while an older
-plugin may not understand records written in the new v2 format. Once a conversation has used v2,
-do not downgrade and continue that same conversation; keep it with a compatible version. Only a
-fresh conversation or one confirmed to contain v1-only records can be used to test an older
-version. Historical 1.0.0 install and remove checks ran in isolated profiles through the installed
-DSH CLI, both from its tarball and from npm; removal removed the old profile dependency and
-composed layer while the uninstalled profile's session directory and recorded session file
-remained intact. Old npm versions, tags, and releases are not overwritten. Do not edit profile
-files by hand or copy plugin files into DSH.
+**Uninstalling the plugin is not the same as rolling back a conversation:** uninstalling stops
+its registrations and preserves session logs, while an older plugin may not understand records
+written in the v2 format. Once a conversation has used direction records or feedback, do not
+downgrade and continue that same conversation; keep it with a compatible version. Only a fresh
+conversation or one confirmed to contain v1-only records can be used to test an older version.
+Older releases, including `dsh-myintent@2.0.0` and `dsh-intent-router@1.1.0` or `@1.0.0`, remain
+on npm and in GitHub Releases as history; they predate the 3.0.0 direction features. They are not
+overwritten. Do not edit profile files by hand or copy plugin files into DSH.
 
 1. Use a DSH profile you can restore. Confirm DSH satisfies the manifest range
-   (`^0.3.0-rc.2`; earlier lines were checked on `0.3.0-rc.3`) and record the
+   (`^0.3.0-rc.2`; 3.0.0 was checked on `0.3.0-rc.4`, earlier releases on `0.3.0-rc.3`) and record the
    disable/uninstall path.
 2. Load only the artifact prepared and verified for that trial. Confirm the command exits 0, the
    profile dependency and bundle layer name `dsh-myintent` are present, and the installed
-   package version matches the requested release (`2.0.0`).
+   package version matches the requested release (`3.0.0`).
 3. Open a **new** conversation. Check:
    - without a session the dock keeps its disabled guidance and during loading it keeps the
      loading copy; with a first message and no goal it shows "AI will share its understanding
@@ -632,12 +624,12 @@ Do not run paid model evaluations as part of a plugin check.
 - To move between package lines, remove the installed package first (`dsh-myintent` when rolling
   back, or `dsh-intent-router` when upgrading), then install the other one in the same profile.
   Old versions remain on npm and in GitHub Releases; rolling back to `dsh-intent-router@1.1.0`
-  does not bring back the published 2.0.0 interface or waiting copy, and no older release provides
-  the in-development direction features.
+  does not bring back the 2.0.0 interface or waiting copy, and no release before 3.0.0 provides
+  the direction features.
 - **Do not downgrade after v2 records exist.** Uninstalling stops the plugin from writing new
   state, but it does not convert session records back to v1. If a conversation has already used
   `report`, `feedback`, `respond`, or another v2 write, stop new writes and keep its log for a
-  compatible version; an older plugin such as published 2.0.0 ignores v2 records and must not
+  compatible version; an older plugin such as 2.0.0 ignores v2 records and must not
   continue writing in that conversation. Use only a fresh or confirmed v1-only conversation to
   test an older version. Rolling back the plugin cannot undo actions already executed or restore
   deleted data.
@@ -653,15 +645,13 @@ Do not run paid model evaluations as part of a plugin check.
 
 ## Compatibility and coexistence
 
-- **DSH version.** Manifest engine is `^0.3.0-rc.2`; earlier profile install/disable/remove/
-  reinstall checks ran on `0.3.0-rc.3`, and the published 2.0.0 results are recorded under
-  [Release status](#release-status). The in-development update keeps this range but has not yet
-  been verified in a real host window; do not treat the published 2.0.0 checks as evidence for
-  it. If the installed host rejects the version or a required service (`sessionProjections`,
+- **DSH version.** Manifest engine is `^0.3.0-rc.2`; 3.0.0 was checked on `0.3.0-rc.4`, and earlier
+  releases were checked on `0.3.0-rc.3`; see [Release status](#release-status). The 3.0.0 range
+  stays unchanged. If the installed host rejects the version or a required service (`sessionProjections`,
   `commands`, `tools`) is missing, the plugin should not be forced; check the host version and
   dependency declarations instead.
 - **Record formats and downgrade.** Records without direction stay in v1, including all records
-  written by published 2.0.0 and earlier. The first accepted report switches later records to v2
+  written by 2.0.0 and earlier. The first accepted report switches later records to v2
   and v1 writes are refused thereafter. The cache version change only invalidates cached views;
   it does not migrate session events. An unknown newer format is shown read-only. After v2 is
   used, do not return that conversation to an older plugin and keep working in it.
@@ -680,11 +670,9 @@ Do not run paid model evaluations as part of a plugin check.
 
 ## Copy drafts for distribution
 
-**In development, not in the published version.** These drafts describe the planned
-MyIntent update for its distribution steps; do not use them to claim that the published 2.0.0
-already contains this update. A listing or post depends on each channel’s rules and review. The
+**3.0.0 distribution drafts.** These drafts describe MyIntent 3.0.0 for distribution steps. The
 examples are illustrative, not user testimonials, measured results, or evidence from the original
-Skill.
+Skill. A listing or post still depends on each channel’s rules and review.
 
 - **Name and tagline:** MyIntent · AI 方向盘 / “MyIntent — Steer AI as it works”.
 - **Short description (Chinese):** 不用翻长对话，看清 AI 记录的关键做法和操作，及时纠偏，核对哪些结果还没验证。
@@ -696,8 +684,8 @@ Skill.
 - **Adjacent boundary (Chinese):** 记录可能不全。插件不会拦截、撤销操作，也不替你跑测试；AI 的回应不等于做完，核对不等于你的验收。
 - **Adjacent boundary (English):** Records can be incomplete. The plugin does not block or undo actions or run tests. An AI reply is not completion, and an AI check is not your acceptance.
 - **Visuals:** use only a clean demonstration session. Pre-2.0.0 plugin screenshots were removed
-  from the repository when the published 2.0.0 interface replaced them; do not present them or a
-  synthetic screen as a capture of the published or in-development interface. New real captures
+  from the repository when the 2.0.0 interface replaced them; do not present them or a
+  synthetic screen as a capture of the 3.0.0 interface. New real captures
   are added only after they are actually taken and are recorded under [Release status](#release-status);
   until then, keep the example in text. The plugin does not run that demonstration’s tests, and
   important facts still need source verification.

@@ -59,9 +59,13 @@ These are illustrative examples, not real user testimonials or measured experime
 
 ## Install
 
-**MyIntent — Steer AI as it works (in development, not in 2.0.0).** Review key choices, ask about possible losses and check what still needs verification. A report may be incomplete; feedback does not block or undo actions. Older versions may not show later records. Do not continue a conversation using these features after downgrading.
+**MyIntent — Steer AI as it works (3.0.0).** Review the key choices AI records, ask about possible losses, and check what still needs verification. A report may be incomplete; feedback does not block or undo actions. Older versions may miss later records. After using direction highlights or feedback, do not downgrade and continue the same conversation.
 
-**MyIntent · AI 方向盘（开发中，2.0.0 尚不包含）。** 查看 AI 记录的关键选择，追问可能的损失，核对还有什么没验证。记录可能不全，反馈不会拦截或撤销操作。使用新功能后，旧版可能看不到后续记录，请不要降级后继续同一对话。
+**MyIntent · AI 方向盘（3.0.0）。** 查看 AI 记录的关键选择，追问可能的损失，核对还有什么没验证。记录可能不全，反馈不会拦截或撤销操作。旧版可能看不到后续记录；使用过方向提醒或反馈后，请不要降级后继续同一对话。
+
+**3.0.0** adds an approach separate from your requirements: see what the AI plans or reports doing, compare an alternative, send feedback, follow delivery and the response, and check whether earlier evidence still applies. Resolve the current direction in the same session without flooding the pane with a full activity log.
+
+**3.0.0** 把 AI 的做法与你的要求分开：看清它打算做什么、已经报告做了什么，对照另一种选择，发送反馈并查看是否送达、AI 如何回应，以及先前的核对依据是否还有效。你可以在同一会话里处理当前方向，不必翻完整工作流水。
 
 **2.0.0** gives the first draft a clear waiting message: while the AI is answering your first
 request and has not written its intent yet, the pane says “No need to fill it in first. AI will
@@ -77,16 +81,17 @@ goal and you have not yet added your own history; empty history is not shown.
 
 **2.0.0** 在 AI 动笔前给出清楚的等待说明：AI 正在回答首条请求、尚未写下意图时，面板显示「不用先填，AI 会写出对你的理解」，并说明 AI 将在行动开始的数分钟内输出对意图的理解并持续更新。一轮结束仍无目标时（问候、纯解释，或反过来等你澄清），承诺立即消失，改为「这一轮还没有写下意图」。输入区文字条只在运行中显示简短等待句，随后显示中性的回合后说明。面板重做为以「当前理解」为唯一大焦点的版式：标题栏保留紧凑摘要，提问模式更安静，回执用文字、圆点和状态色边共同表示状态，并尊重减少动态效果的系统设置；颜色只来自宿主主题。引导价值说明只在已有 AI 目标且你还没有补充自己的历史时出现；空历史不再显示。
 
-Install `dsh-myintent@2.0.0` in a recoverable profile. Coming from `dsh-intent-router` 1.x?
+Install `dsh-myintent@3.0.0` in a recoverable profile. Coming from `dsh-myintent` 2.0.0 or `dsh-intent-router` 1.x?
 Remove the old package first, then install the new one:
-`dsh plugin --profile <profile> remove dsh-intent-router` and
-`dsh plugin --profile <profile> add dsh-myintent@2.0.0`. Only the move from 1.x to 2.0.0 kept the
-original record format. Test an older version only in a new conversation or one with old-format records only.
+if `dsh-intent-router` is present, run `dsh plugin --profile <profile> remove dsh-intent-router`, then
+`dsh plugin --profile <profile> add dsh-myintent@3.0.0`. Saved records remain readable; the first
+direction record switches later records to a newer format. Test an older version only in a new
+conversation or one with old-format records only; do not downgrade a conversation after using direction features.
 
-请在可恢复的配置中安装 `dsh-myintent@2.0.0`。从 `dsh-intent-router` 1.x 迁移时，先移除旧包
-`dsh plugin --profile <配置名> remove dsh-intent-router`，再安装
-`dsh plugin --profile <配置名> add dsh-myintent@2.0.0`。记录格式不变仅指从 1.x 升到 2.0.0。
-要试用旧版，请用新对话或确认只有旧格式记录的对话。
+请在可恢复的配置中安装 `dsh-myintent@3.0.0`。从 `dsh-myintent` 2.0.0 或 `dsh-intent-router` 1.x 升级时，
+若装有 `dsh-intent-router`，先用 `dsh plugin --profile <配置名> remove dsh-intent-router` 移除旧包，
+再运行 `dsh plugin --profile <配置名> add dsh-myintent@3.0.0`。已保存的记录仍可读取；首次写入方向记录后，
+后续记录使用新格式。要试用旧版，请用新对话或确认只有旧格式记录的对话；使用过方向功能后，不要降级续写同一对话。
 
 [npm](https://www.npmjs.com/package/dsh-myintent) · [GitHub Releases](https://github.com/angel291592/dsh-myintent/releases) · [Verification by version / 各版本实测](dsh-plugin.md)
 
