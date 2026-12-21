@@ -377,22 +377,38 @@ old session is written when no main session is on screen.
 
 ### Release status
 
-**3.0.0 pre-publication verification (2026-12-21).** On Windows, the candidate
-`f57e9eed72a0f0646df80b811623a242b3b38a10` passed seven runtime/helper syntax checks, all five
-Node suites (**101/101**), the Python self-test (175/175), frontmatter, documentation checks,
-and `git diff --check`. `scripts/release.mjs build` produced the 13-file, 69,369-byte tarball
-with SHA-256 `941a270e1e9a922cdc0a8e90d89a93d16fed67dc77fe151409905b771c7af753`, SHA-1
-`8774117e6e4f3837d36887159c7304248b611efd`, integrity
-`sha512-P7iZg0Zsh3Tk2Cajoo/MpRFXYy8tQO00bwYjAkU6Eqta3sGP1xDJ0l2cq30YtSpyLyzwXcY7PEti86ly5IcJ9g==`,
-and content digest `4dfc303883ca180cf91ab9b73f8a8968c13abdf5b3239dc6d63f9d2abf1902c1`.
+**Published 3.0.0 — 2026-12-21.** npm `latest` is `dsh-myintent@3.0.0`, and the public,
+non-draft, non-prerelease GitHub Release is [dsh-myintent@3.0.0](https://github.com/angel291592/dsh-myintent/releases/tag/dsh-myintent%403.0.0).
+The annotated tag object `48452446bfe0775595f739cc6640b29555099a15` peels to commit
+`0cc88ef6bc827823278a763fa01c994be617cb96`. The [CI run](https://github.com/angel291592/dsh-myintent/actions/runs/50763889101)
+and [release run](https://github.com/angel291592/dsh-myintent/actions/runs/50764100927) both
+completed successfully on attempt 1, including the release workflow's syntax, plugin, release-helper,
+raw-blob build, npm publish, registry verification, and GitHub Release steps.
 
-- **Isolated package and host loading.** The local tarball installed into a fresh,
-  process-local DSH `0.3.0-rc.4` profile through the official `dsh plugin` CLI. Its manifest and
-  composed configuration showed `dsh-myintent@3.0.0`, the package contained the expected 13
-  files, and `client.js` had SHA-256
-  `596af57bfff4ef866f3b1647b2e67413298240e5ee39ab5728a6db341e2c81b1`. The plugin package was then
-  removed; its manifest dependency, package link, and composed layer were gone. No daily profile
-  was used for installation or testing.
+- **Published artifact and provenance.** npm reports 13 files and 69,369 bytes. The downloaded
+  tarball has SHA-256 `941a270e1e9a922cdc0a8e90d89a93d16fed67dc77fe151409905b771c7af753`, SHA-1
+  `8774117e6e4f3837d36887159c7304248b611efd`, and integrity
+  `sha512-P7iZg0Zsh3Tk2Cajoo/MpRFXYy8tQO00bwYjAkU6Eqta3sGP1xDJ0l2cq30YtSpyLyzwXcY7PEti86ly5IcJ9g==`.
+  The GitHub Release asset has the same name, size, and SHA-256 digest. npm metadata names
+  `GitHub Actions` as the OIDC publisher. The SLSA provenance names repository
+  `angel291592/dsh-myintent`, workflow `.github/workflows/release.yml`, ref
+  `refs/tags/dsh-myintent@3.0.0`, and commit `0cc88ef6bc827823278a763fa01c994be617cb96`; its
+  subject digest is SHA-512 `3fb89983466c8774e4d826a3a28fcca51157632f2d40ed346f062302453a12ab5adec18fd710c9d25d9cab7d18b52a722f2cf05dc63b3c4b62f3a972e48709f6`.
+- **Fresh installation from the public registry.** A new process-local DSH `0.3.0-rc.4` profile
+  installed `dsh-myintent@3.0.0` from npm using the official `dsh plugin` CLI. The installed
+  manifest showed the expected version and 13 files, `client.js` had SHA-256
+  `596af57bfff4ef866f3b1647b2e67413298240e5ee39ab5728a6db341e2c81b1`, and the composed configuration
+  included the `dsh-myintent` layer. Removal succeeded and the package link, manifest dependency,
+  and composed layer were gone. The local candidate tarball passed the same install/remove check.
+  No daily profile was used for installation or testing.
+
+**3.0.0 build and offline verification.** The packaged content is identical to the audited
+`f57e9eed72a0f0646df80b811623a242b3b38a10` build; the later documentation commit changed no packaged
+file. On Windows, the build passed seven runtime/helper syntax checks, all five
+Node suites (**101/101**), the Python self-test (175/175), frontmatter, documentation checks,
+and `git diff --check`. `scripts/release.mjs build` rebuilt the published artifact identity above;
+its tag content digest is `4dfc303883ca180cf91ab9b73f8a8968c13abdf5b3239dc6d63f9d2abf1902c1`.
+
 - **Real-model spot checks and their limit.** A greeting and an advisory ordering request ran
   through a currently configured real model route in an isolated `0.3.0-rc.4` headless profile.
   Neither used intent tools. A clear fictional cleanup-plan task with two same-name contracts
@@ -414,9 +430,9 @@ and content digest `4dfc303883ca180cf91ab9b73f8a8968c13abdf5b3239dc6d63f9d2abf19
   UI remain unverified for 3.0.0. Offline client tests establish structure only. The 2.0.0 desktop
   checks below are historical and are not evidence for this interface.
 
-As of **2026-12-18**, on Windows:
+Historical record for 2.0.0 and earlier, as of **2026-12-18**, on Windows:
 
-- **Published 2.0.0 (repository renamed to `angel291592/dsh-myintent`):** npm `latest` is
+- **Published 2.0.0 (repository renamed to `angel291592/dsh-myintent`):** npm `latest` was
   `dsh-myintent@2.0.0`, and the public, non-draft, non-prerelease, latest GitHub Release is
   `dsh-myintent@2.0.0`. The annotated tag object `ea9998b3ffdf7e1f3eb5b6664b340207fabe437b` peels
   to commit `20b7aec03f94523e57f4ac265cadee2222b0a315`; its message contains exactly one
@@ -583,7 +599,7 @@ on npm and in GitHub Releases as history; they predate the 3.0.0 direction featu
 overwritten. Do not edit profile files by hand or copy plugin files into DSH.
 
 1. Use a DSH profile you can restore. Confirm DSH satisfies the manifest range
-   (`^0.3.0-rc.2`; 3.0.0 was checked on `0.3.0-rc.4`, earlier releases on `0.3.0-rc.3`) and record the
+   (`^0.3.0-rc.2`; 3.0.0 package installation was checked on `0.3.0-rc.4`, earlier releases on `0.3.0-rc.3`) and record the
    disable/uninstall path.
 2. Load only the artifact prepared and verified for that trial. Confirm the command exits 0, the
    profile dependency and bundle layer name `dsh-myintent` are present, and the installed
@@ -682,7 +698,7 @@ Do not run paid model evaluations as part of a plugin check.
 
 ## Compatibility and coexistence
 
-- **DSH version.** Manifest engine is `^0.3.0-rc.2`; 3.0.0 was checked on `0.3.0-rc.4`, and earlier
+- **DSH version.** Manifest engine is `^0.3.0-rc.2`; 3.0.0 package installation was checked on `0.3.0-rc.4`, and earlier
   releases were checked on `0.3.0-rc.3`; see [Release status](#release-status). The 3.0.0 range
   stays unchanged. If the installed host rejects the version or a required service (`sessionProjections`,
   `commands`, `tools`) is missing, the plugin should not be forced; check the host version and
