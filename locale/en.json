@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "dsh-myintent",
-    "description": "See and correct the AI’s understanding during long conversations, then check results against the same intent."
+    "description": "See the key decisions and actions AI records, steer the work, and check what remains unverified."
   }
 }

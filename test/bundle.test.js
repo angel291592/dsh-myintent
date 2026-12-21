@@ -207,7 +207,7 @@ test('manifest, patch, exports, files and icon form a local DSH bundle', () => {
   assert.equal(pkg.license, 'MIT')
   assert.deepEqual(pkg.repository, { type: 'git', url: 'git+https://github.com/angel291592/dsh-myintent.git' })
   assert.equal(pkg.engines.dsh, '^0.3.0-rc.2')
-  assert.equal(pkg.description, 'See and correct the AI’s understanding during long conversations, then check results against the same intent.')
+  assert.equal(pkg.description, 'See the key decisions and actions AI records, steer the work, and check what remains unverified.')
   assert.equal(pkg.dependencies, undefined)
   assert.equal(pkg.peerDependencies, undefined)
   assert.equal(pkg.scripts, undefined)
@@ -241,9 +241,9 @@ test('locale resources are bilingual, user-facing only, and icon/detail conventi
   const zh = JSON.parse(read('locale/zh.json'))
   const en = JSON.parse(read('locale/en.json'))
   assert.equal(zh.meta.title, 'dsh-myintent')
-  assert.equal(zh.meta.description, '在长对话中看清并修正 AI 对任务的理解，再用同一份意图核对交付。')
+  assert.equal(zh.meta.description, '不用翻长对话，看清 AI 记录的关键做法和操作，及时纠偏，核对哪些结果还没验证。')
   assert.equal(en.meta.title, 'dsh-myintent')
-  assert.equal(en.meta.description, 'See and correct the AI’s understanding during long conversations, then check results against the same intent.')
+  assert.equal(en.meta.description, JSON.parse(read('package.json')).description)
   assert.deepEqual(Object.keys(zh.meta).sort(), ['description', 'title'])
   assert.deepEqual(Object.keys(en.meta).sort(), ['description', 'title'])
   assert.equal(zh.meta.title.includes('Intent-Router'), false)
@@ -251,12 +251,13 @@ test('locale resources are bilingual, user-facing only, and icon/detail conventi
   // The plugin-only package README is bilingual, avoids the old Skill install, and keeps the public boundary.
   assert.equal(exists('docs/npm/README.md'), true)
   const npmReadme = read('docs/npm/README.md')
-  assert.match(npmReadme, /^\*\*Many turns in, do you still know what the AI thinks you want\?\*\*$/mu)
-  assert.match(npmReadme, /^\*\*聊了几十轮，你还知道 AI 以为你要什么吗？\*\*$/mu)
+  assert.match(npmReadme, /^\*\*AI does the work\. You steer\. See the choices that matter and correct course\.\*\*$/mu)
+  assert.match(npmReadme, /^\*\*AI 干活，你掌舵。看清关键选择和影响，在走偏时改方向。\*\*$/mu)
   assert.equal(npmReadme.includes(zh.meta.description), true)
   assert.equal(npmReadme.includes(en.meta.description), true)
-  assert.equal(npmReadme.includes('看见 AI 已记录的子目标、边界和完成标准。哪里理解偏了，直接改那一条；哪里想清楚了，就补进去。持续维护同一份意图，帮 AI 跟上你的决定、少猜少返工，再用它核对交付。'), true)
-  assert.equal(npmReadme.includes('See the outcomes, boundaries, and definition of done the AI has recorded. Correct what it got wrong and add what you’ve figured out. Keep one intent up to date to help AI follow your decisions, reduce guesswork and rework, and check the result against it.'), true)
+  for (const copy of ['插件不会拦截、撤销操作', 'The plugin does not block or undo actions', '重登后还在吗', 'signed page', '旧版可能看不到后续记录', 'Do not continue that conversation after downgrading', '当前安装版尚不包含', 'not in the published version']) {
+    assert.ok(npmReadme.includes(copy), copy)
+  }
   assert.equal(npmReadme.includes('**AI 核对不等于你的验收：插件不替你跑测试，重要事实仍要查原始资料。**'), true)
   assert.equal(npmReadme.includes('**An AI check isn’t your acceptance: the plugin doesn’t run your tests, and important facts still need verification at the source.**'), true)
   assert.equal(npmReadme.includes('npx skills add'), false)
@@ -659,6 +660,7 @@ function renderDock(fixture, options = {}) {
     useSession: selector => selector({ running: options.running === true }),
     usePaneVisible: selector => selector(injected.hooks.paneVisible.getSnapshot()),
     useInlineOpen: selector => selector(injected.hooks.inlineOpen.getSnapshot()),
+    directionUi: injected.directionUi,
     t: fixture.t,
     send: options.send ?? injected.send,
     openManual: options.openManual ?? injected.openManual,
@@ -700,6 +702,171 @@ function makeView(overrides = {}) {
 function goalItem(source = 'ai', text = '给订单页做一份导出方案', overrides = {}) {
   return { id: 'goal-1', kind: 'goal', text, source, locked: false, rev: 1, ...overrides }
 }
+
+function makeDirectionView() {
+  const sort = { key: 'rank', basis: 1, at: 2, kind: 'choice', risk: 'consequential', stage: 'planned', subject: '排序方式', summary: '按条数排', impact: '配色排第一', affected: [] }
+  const cleanup = { key: 'files', basis: 1, at: 1, kind: 'operation', risk: 'irreversible', stage: 'planned', subject: '清理方式', summary: '只留新版', impact: '可能丢掉签字页', alternative: '两份都保留', affected: 'unknown' }
+  return makeView({ hasRequest: true, items: [goalItem('confirmed', '整理合同')], checksBlocked: true, direction: { rev: 2, topics: [sort, cleanup] }, directionHistory: [] })
+}
+
+test('dock and panel show one consequence before routine choices, with no implicit write', () => {
+  const f = createRenderFixture({ persistent: true })
+  const view = makeDirectionView()
+  const dock = renderDock(f, { view })
+  assert.match(nodeText(findByClass(dock, 'ir-dock-text')), /可能丢掉签字页/u)
+  assert.doesNotMatch(nodeText(findByClass(dock, 'ir-dock-text')), /配色/u)
+  findByClass(dock, 'ir-dock-open').props.onClick()
+  const inline = renderDock(f, { view })
+  const panel = renderPanel(f, { view })
+  for (const surface of [inline, panel]) {
+    const focus = findByClass(surface, 'ir-direction')
+    assert.match(nodeText(focus), /可能丢掉签字页/u)
+    assert.match(nodeText(focus), /两份都保留/u)
+    assert.match(nodeText(focus), /调整清理方式/u)
+    assert.match(nodeText(focus), /不.*撤销/u)
+    assert.match(nodeText(focus), /影响范围待核实/u)
+  }
+  assert.equal(f.runtime.remoteCalls.length, 0)
+  const old = renderPanel(f, { view: { ...view, incompatible: true } })
+  assert.match(nodeText(old), /新对话/u)
+  assert.ok(byTag(old, 'button').every(b => b.props.disabled))
+})
+
+test('folding a risk shrinks it without letting a new ordinary choice hide it', () => {
+  const f = createRenderFixture({ persistent: true })
+  const view = makeDirectionView()
+  const panel = () => renderPanel(f, { view })
+  byTag(panel(), 'button').find(b => nodeText(b) === '收起这条提醒').props.onClick()
+  view.direction.topics[0].at = ++view.direction.rev
+  assert.match(nodeText(findByClass(renderDock(f, { view }), 'ir-dock-text')), /签字页/u)
+  const reminder = findByClass(panel(), 'ir-folded-risk')
+  assert.match(nodeText(reminder), /签字页/u)
+  assert.equal(findByClass(panel(), 'ir-adjust'), null)
+  reminder.props.onClick()
+  assert.match(nodeText(findByClass(panel(), 'ir-adjust')), /清理方式/u)
+  assert.equal(f.runtime.remoteCalls.length, 0)
+})
+
+test('archived drafts remain reachable, require comparison, and cannot silently attach to a new topic', async () => {
+  const f = createRenderFixture({ persistent: true })
+  const view = makeDirectionView()
+  const sent = []
+  const panel = () => renderPanel(f, { view, send: async payload => { sent.push(payload); return { ok: true } } })
+  const editor = () => findByClass(panel(), 'ir-direction-editor')
+  findByClass(panel(), 'ir-adjust').props.onClick()
+  byTag(editor(), 'textarea')[0].props.onChange({ target: { value: '不要丢掉任何签字页' } })
+  const [rank] = view.direction.topics
+  view.contentRev = ++view.rev
+  view.direction.topics = []
+  view.checksBlocked = false
+  assert.match(nodeText(editor()), /原做法已归档/u)
+  assert.equal(findByClass(editor(), 'ir-direction-send').props.disabled, true)
+  view.direction.topics.push({ ...rank, at: ++view.direction.rev, basis: view.contentRev })
+  byTag(panel(), 'button').find(b => nodeText(b).includes('另有重要变化')).props.onClick()
+  findByClass(panel(), 'ir-resume-draft').props.onClick()
+  assert.equal(byTag(editor(), 'textarea')[0].props.value, '不要丢掉任何签字页')
+  assert.equal(findByClass(editor(), 'ir-direction-send').props.disabled, true)
+  byTag(editor(), 'select')[0].props.onChange({ target: { value: 'boundary' } })
+  byTag(editor(), 'button').find(b => nodeText(b).includes('已对比')).props.onClick()
+  assert.equal(sent.length, 0)
+  assert.equal(findByClass(editor(), 'ir-direction-send').props.disabled, false)
+  await findByClass(editor(), 'ir-direction-send').props.onClick()
+  assert.equal(sent.length, 1)
+  assert.equal(sent[0].action, 'edit')
+  assert.equal(sent[0].value.text, '不要丢掉任何签字页')
+})
+
+test('method feedback and new requirements are explicit, separate requests that preserve the selected topic', async () => {
+  for (const scope of ['method', 'boundary']) {
+    const f = createRenderFixture({ persistent: true })
+    const view = makeDirectionView()
+    const sent = []
+    const panel = () => renderPanel(f, { view, send: async payload => { sent.push(payload); return { ok: true } } })
+    findByClass(panel(), 'ir-adjust').props.onClick()
+    const editor = () => findByClass(panel(), 'ir-direction-editor')
+    byTag(editor(), 'textarea')[0].props.onChange({ target: { value: '保留签字原件' } })
+    byTag(editor(), 'select')[0].props.onChange({ target: { value: scope } })
+    assert.equal(sent.length, 0)
+    await findByClass(editor(), 'ir-direction-send').props.onClick()
+    assert.equal(sent.length, 1)
+    assert.equal(sent[0].action, scope === 'method' ? 'feedback' : 'edit')
+    assert.equal(sent[0].value.text, '保留签字原件')
+    assert.notEqual(sent[0].wake, true)
+    if (scope === 'method') {
+      assert.equal(sent[0].value.key, 'files')
+      assert.equal(sent[0].value.at, 1)
+      assert.equal(sent[0].directionRev, 2)
+    } else assert.equal(sent[0].value.kind, 'boundary')
+  }
+})
+
+test('a draft survives a new risk, switching surfaces and a failed send, without crossing sessions', async () => {
+  const f = createRenderFixture({ persistent: true })
+  const view = makeDirectionView()
+  const cleanup = view.direction.topics.pop()
+  view.checksBlocked = false
+  const sent = []
+  const panel = () => renderPanel(f, { view, send: async payload => { sent.push(payload); return { ok: false, category: 'send' } } })
+  const input = tree => byTag(findByClass(tree, 'ir-direction-editor'), 'textarea')[0]
+  findByClass(panel(), 'ir-adjust').props.onClick()
+  input(panel()).props.onChange({ target: { value: '先处理付款\n其余按人数' } })
+  input(panel()).props.onKeyDown({ key: 'Escape', nativeEvent: { isComposing: true } })
+  view.direction.rev++
+  view.direction.topics.push({ ...cleanup, at: 3 })
+  assert.match(nodeText(panel()), /另有重要变化.*清理方式/u)
+  assert.equal(findByClass(panel(), 'ir-direction-send').props.disabled, true)
+  assert.equal(findByClass(renderPanel(f, { view, sessionId: 'other' }), 'ir-direction-editor'), null)
+  findByClass(renderDock(f, { view }), 'ir-dock-open').props.onClick()
+  assert.equal(input(renderDock(f, { view })).props.value, '先处理付款\n其余按人数')
+  assert.equal(sent.length, 0)
+  byTag(panel(), 'button').find(b => nodeText(b).includes('已对比')).props.onClick()
+  await findByClass(panel(), 'ir-direction-send').props.onClick()
+  assert.equal(sent[0].value.key, 'rank')
+  assert.equal(sent[0].value.text, '先处理付款 其余按人数')
+  assert.equal(input(panel()).props.value, '先处理付款\n其余按人数')
+  assert.equal(findByClass(panel(), 'ir-direction-send').props.disabled, false)
+  input(panel()).props.onKeyDown({ key: 'Escape' })
+  assert.equal(findByClass(panel(), 'ir-direction-editor'), null)
+  assert.equal(sent.length, 1)
+})
+
+test('a check replaces a gap only with evidence; actual loss stays distinct from a new plan', () => {
+  const f = createRenderFixture({ locale: 'en' })
+  const view = makeDirectionView()
+  const [rank, cleanup] = view.direction.topics
+  view.items.push({ ...goalItem(), id: 'check', kind: 'criterion', text: 'New address persists' })
+  view.direction.topics = [{ ...rank, kind: 'gap', subject: 'saving', summary: 'The page says saved', impact: 'Will it persist?', affected: ['check'] }]
+  view.checksBlocked = false
+  const focus = () => findByClass(renderPanel(f, { view }), 'ir-direction')
+  assert.match(nodeText(focus()), /Not yet verified.*Ask AI to verify saving/u)
+  view.checks = [{ criterionId: 'check', revision: 1, result: 'missed', evidence: 'Signing in again shows the old address' }]
+  assert.match(nodeText(byTag(focus(), 'h2')[0]), /old address/u)
+  view.checks[0] = { ...view.checks[0], result: 'met', evidence: 'Signing in again shows the new address' }
+  assert.match(nodeText(focus()), /AI reports a match\. Verify it yourself/u)
+  assert.doesNotMatch(nodeText(byTag(focus(), 'h2')[0]), /Will it persist/u)
+  view.direction.topics.push({ ...cleanup, stage: 'planned', openImpact: { at: 1, summary: 'Signed page missing' }, at: 3 })
+  const dock = renderDock(f, { view })
+  assert.match(nodeText(findByClass(dock, 'ir-dock-main')), /Earlier impact.*Signed page missing/u)
+  assert.match(nodeText(focus()), /Ask AI to check the impact/u)
+})
+
+test('feedback delivery, no receipt yet, and inherited results do not claim an action stopped', () => {
+  const f = createRenderFixture()
+  const view = makeDirectionView()
+  const feedback = { key: 'files', at: 1, basis: 1, id: 'correction', text: '两份都留', messageId: 'm', phase: 'queued' }
+  view.direction.feedback = feedback
+  const receipt = inbox => nodeText(findByClass(renderPanel(f, { view, inbox }), 'ir-direction-receipt'))
+  assert.match(receipt(undefined), /待确认/u)
+  assert.match(receipt({ 'next-turn': [], 'next-step': [] }), /未送达/u)
+  assert.match(receipt({ 'next-turn': [], 'next-step': [{ id: 'm' }] }), /排队/u)
+  feedback.phase = 'acknowledged'
+  feedback.impact = '先比对原件'
+  assert.match(receipt(), /AI 已回应，结果待核实/u)
+  assert.doesNotMatch(receipt(), /已停止|已执行/u)
+  view.inheritedThrough = 2
+  delete view.direction.feedback
+  assert.match(nodeText(renderPanel(f, { view })), /继承/u)
+})
 
 function cssText(tree) {
   const style = findAll(tree, node => node.tag === 'style')[0]

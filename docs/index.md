@@ -59,6 +59,10 @@ These are illustrative examples, not real user testimonials or measured experime
 
 ## Install
 
+**MyIntent — Steer AI as it works (in development, not in 2.0.0).** Review key choices, ask about possible losses and check what still needs verification. A report may be incomplete; feedback does not block or undo actions. Older versions may not show later records. Do not continue a conversation using these features after downgrading.
+
+**MyIntent · AI 方向盘（开发中，2.0.0 尚不包含）。** 查看 AI 记录的关键选择，追问可能的损失，核对还有什么没验证。记录可能不全，反馈不会拦截或撤销操作。使用新功能后，旧版可能看不到后续记录，请不要降级后继续同一对话。
+
 **2.0.0** gives the first draft a clear waiting message: while the AI is answering your first
 request and has not written its intent yet, the pane says “No need to fill it in first. AI will
 write its understanding.” and explains that the AI will share its understanding within a few
@@ -76,13 +80,13 @@ goal and you have not yet added your own history; empty history is not shown.
 Install `dsh-myintent@2.0.0` in a recoverable profile. Coming from `dsh-intent-router` 1.x?
 Remove the old package first, then install the new one:
 `dsh plugin --profile <profile> remove dsh-intent-router` and
-`dsh plugin --profile <profile> add dsh-myintent@2.0.0`. Records already stored in session logs
-remain usable, and the old package stays available for rollback.
+`dsh plugin --profile <profile> add dsh-myintent@2.0.0`. Only the move from 1.x to 2.0.0 kept the
+original record format. Test an older version only in a new conversation or one with old-format records only.
 
 请在可恢复的配置中安装 `dsh-myintent@2.0.0`。从 `dsh-intent-router` 1.x 迁移时，先移除旧包
 `dsh plugin --profile <配置名> remove dsh-intent-router`，再安装
-`dsh plugin --profile <配置名> add dsh-myintent@2.0.0`。会话日志中已有的意图记录继续可用，
-旧包保留用于回退。
+`dsh plugin --profile <配置名> add dsh-myintent@2.0.0`。记录格式不变仅指从 1.x 升到 2.0.0。
+要试用旧版，请用新对话或确认只有旧格式记录的对话。
 
 [npm](https://www.npmjs.com/package/dsh-myintent) · [GitHub Releases](https://github.com/angel291592/dsh-myintent/releases) · [Verification by version / 各版本实测](dsh-plugin.md)
 

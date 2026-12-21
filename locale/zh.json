@@ -1,6 +1,6 @@
 {
   "meta": {
     "title": "dsh-myintent",
-    "description": "在长对话中看清并修正 AI 对任务的理解，再用同一份意图核对交付。"
+    "description": "不用翻长对话，看清 AI 记录的关键做法和操作，及时纠偏，核对哪些结果还没验证。"
   }
 }

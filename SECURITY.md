@@ -37,21 +37,32 @@ DSH. Installing it affects every session in the DSH profile until it is disabled
 Realistic issue classes include:
 
 - **Authority bypass.** Letting the AI perform user-only actions (`confirm`, `reject`, `accept`,
-  `edit`, `remove`, `undo`, `restart`, `mode`, `resend`), write to another session, execute from a
-  subagent, forge a command payload, or treat a dsh-myintent confirmation as DSH tool approval
-  or as permission to act. The plugin must not grant or override DSH permissions.
+  `edit`, `remove`, `undo`, `restart`, `mode`, `resend`, `feedback`, `retryFeedback`), write to
+  another session, execute from a subagent, forge a command payload, or treat a dsh-myintent
+  confirmation, report, or response as DSH tool approval or as permission to act. `report` and
+  `respond` are AI statements only: they must not change requirements, approve execution, stop
+  other work, or let feedback be forged outside the user command path. The plugin must not grant
+  or override DSH permissions or claim it can block or undo actions.
 - **State and replay integrity.** Accepting forged, failed, late, or stale responses; allowing a
   second same-baseline writer to overwrite the first; letting old check results pass after content
-  changes; allowing AI text to bypass locked/confirmed items; leaking parent delivery state into
-  a fork; or losing serialization for concurrent writes.
+  changes, new affected reports, unanswered feedback, or unknown impact; accepting a stale
+  direction version or a response to undelivered, superseded, or mismatched feedback; applying a
+  v1 write after v2 is active or silently treating an unknown newer format as unchanged; allowing
+  AI text to bypass locked/confirmed items; leaking parent delivery state or feedback status
+  into a fork; or losing serialization for concurrent writes.
 - **Content and data exposure.** Letting user/model text escape the UI as HTML or executable
   references; automatically opening evidence; adding network calls, telemetry, or a separate
-  content log; borrowing the plugin's wire or tool metadata to expose internal records; or
-  deleting DSH session records on disable/uninstall. The session log remains the source of truth,
-  and removed or disabled plugin code must not keep writing state.
+  content log; echoing rejected sensitive-looking input or exposing unrelated session content,
+  raw archived snapshots, operation fingerprints, or call correlations through the wire view, tool metadata,
+  injected text, or error messages; or deleting DSH session records on disable/uninstall. The
+  session log remains the source of truth, and removed or disabled plugin code must not keep
+  writing state. Already-written v2 records are not downgraded in place; older plugins must not
+  be presented as able to continue that conversation.
 - **Lifecycle and profile residue.** Leaving command, tool, projection, UI slot, or tab
-  registrations, subscriptions, timers, or new prompt hints after the plugin is disabled,
-  uninstalled, or reloaded, or making existing conversations unusable.
+  registrations, subscriptions, timers, drafts, delivery reminders, or new prompt hints after the
+  plugin is disabled, uninstalled, or reloaded; or making existing conversations unusable when
+  the plugin is removed. For conversations using v2 records, usable means readable with a
+  compatible version, not continuing under an older plugin.
 - **Packaging and supply chain.** Shipping extra files (docs, evals, plans, tests, session data,
   secrets) in the bundle; adding install scripts, a build chain, runtime dependencies, or a second
   React; importing host client packages at runtime; or bypassing the version and service checks.
@@ -62,7 +73,10 @@ Realistic issue classes include:
 
 - The behaviour of a specific harness or model, including whether a model invents facts or
   ignores an instruction. Report those as regular bugs or upstream. The plugin cannot guarantee
-  that model-provided evidence or references are true.
+  that model-provided evidence or references are true, that a model reports every material choice
+  or action, that it pauses risky work when recording fails, or that an action stopped after a
+  report or feedback. Records may be incomplete; an AI reply is not completion, and an AI check
+  is not user acceptance.
 - Vulnerabilities in DeepSeek Harness itself or in a browser; report them to that project.
 - The fixtures under `evals/fixtures/` (both of them): deliberately small probe targets, not
   shipped applications.

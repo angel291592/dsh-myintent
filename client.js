@@ -39,6 +39,79 @@ window.__ModuleLoader__.load({
 
     const zh = {
       title: 'dsh-myintent',
+      'route.title': '当前方向',
+      'route.intro': '只列已记录的关键变化，可能有遗漏。',
+      'route.planned': 'AI 的计划',
+      'route.underway': 'AI 暂定',
+      'route.reported': 'AI 报告已操作，影响待核实',
+      'route.partial': 'AI 报告部分完成',
+      'route.failed': 'AI 报告失败，可能已有部分改动',
+      'route.unknown': '执行情况不明',
+      'route.withdrawn': '计划已撤下，不等于撤销操作',
+      'route.gap': '还缺验证',
+      'route.inherited': '从原对话继承',
+      'route.incompatible': '无法还原这段对话的部分记录，请在新对话继续。',
+      'route.other': '还有 {count} 项变化',
+      'route.next': '另一种做法',
+      'route.before': '此前做法',
+      'route.previous': '此前影响待核实：{text}',
+      'route.earlier': '此前影响待核实',
+      'route.oldRisk': '查看此前未核实的影响',
+      'route.notStarted': '这里只有计划，不能确认操作是否已开始。',
+      'route.unchanged': '这条反馈已记下。请查看送达情况，不必重复发送。',
+      'route.detailsChanged': '这项做法刚更新，请对比后再发。',
+      'route.recheck': '请再核对实际结果',
+      'route.evidence': 'AI 已提供依据，待你核实',
+      'route.feedbackFor': '你对“{subject}”的反馈',
+      'route.checkSummary': '查看核对依据',
+      'route.resume': '继续编辑草稿：{subject}',
+      'route.archived': '原做法已归档，不能再向它发送反馈。等新做法出现后再对比，或选择新增要求。',
+      'route.attach': '对比并改为反馈给“{subject}”：{summary}',
+      'route.unconfirmed': '尚未确认送达，返回草稿',
+      'route.why': '查看原因与依据',
+      'route.source': 'AI 提供的依据，不等于你的验收',
+      'route.missing': '尚无核对依据。',
+      'route.blocked': '影响范围待核实，先前的核对暂不作数。',
+      'route.noCriteria': '还没有核对标准，可在下方补充。',
+      'route.adjust': '调整{subject}',
+      'route.verify': '要求验证{subject}',
+      'route.inspect': '要求核对影响',
+      'route.details': '查看当前方向',
+      'route.longRisk': '这项操作可能难以恢复，请先查看完整影响。',
+      'route.warn': '反馈不会叫停、批准或撤销操作。其他工作可能仍在继续。',
+      'route.ask': '你希望怎么改？',
+      'route.scope': '这次调整影响什么？',
+      'route.method': '只调整这次做法',
+      'route.boundary': '新增一条必须遵守的限制',
+      'route.outcome': '新增一个需要交付的结果',
+      'route.methodNote': '只给 AI 提反馈，不改你的要求。',
+      'route.ruleNote': '保留原要求，新增后重新核对：{text}',
+      'route.replace': '这将替换上条反馈。已发出的消息无法撤回。',
+      'route.send': '发送反馈',
+      'route.save': '确认新增要求',
+      'route.wake': '发送并唤醒 AI',
+      'route.sent': '正在核实是否已记下，草稿仍保留。',
+      'route.safe': '请只写做法和影响，去掉路径和敏感内容。',
+      'route.conflict': '做法或要求变了。请对比新内容，草稿已保留。',
+      'route.rebase': '已对比，继续编辑',
+      'route.delivery': '送达情况待确认',
+      'route.queued': '已排队，原操作可能继续',
+      'route.entered': '已进入对话，等待 AI 回应',
+      'route.undelivered': '未送达',
+      'route.unanswered': '本轮未回应',
+      'route.acknowledged': 'AI 已回应，结果待核实',
+      'route.resend': '重新发送反馈',
+      'route.recent': '最近变化',
+      'route.old': '按旧要求，待重看',
+      'route.new': '另有重要变化，请查看',
+      'route.yours': '你的要求',
+      'route.verifyAgain': '请核实“{subject}”的实际结果，并说明还有哪些没有验证。',
+      'route.checkFacts': '先核实“{subject}”影响了什么，只报告结果，不自行恢复。',
+      'route.met': 'AI 核对相符，仍需你核实',
+      'route.missed': 'AI 核对不符',
+      'route.changes': '已记录 {count} 次变化',
+      'route.collapse': '收起这条提醒',
+      'route.savedOnly': '已记入要求，AI 还未收到',
       subtitle: '看清 AI 理解的目标和边界，随时纠正并核对结果',
       modeGroup: '提问模式',
       'mode.deep': '深问',
@@ -227,6 +300,79 @@ window.__ModuleLoader__.load({
 
     const en = {
       title: 'dsh-myintent',
+      'route.title': 'Current approach',
+      'route.intro': 'Only recorded highlights appear here. Some may be missing.',
+      'route.planned': 'AI plan',
+      'route.underway': 'AI suggestion',
+      'route.reported': 'Action reported by AI. Check its impact.',
+      'route.partial': 'AI reports partial completion',
+      'route.failed': 'AI reports failure. Some changes may have taken effect.',
+      'route.unknown': 'Outcome unknown',
+      'route.withdrawn': 'Plan withdrawn. Past actions are not undone.',
+      'route.gap': 'Not yet verified',
+      'route.inherited': 'Inherited from the original conversation',
+      'route.incompatible': 'Some records cannot be restored. Continue in a new conversation.',
+      'route.other': '{count} more changes',
+      'route.next': 'Alternative',
+      'route.before': 'Previous approach',
+      'route.previous': 'Earlier impact to verify: {text}',
+      'route.earlier': 'Earlier impact to verify',
+      'route.oldRisk': 'Review unresolved earlier impact',
+      'route.notStarted': 'This is a plan. The action may already have started.',
+      'route.unchanged': 'Already recorded. Check delivery instead of sending again.',
+      'route.detailsChanged': 'The approach was just updated. Compare it before sending.',
+      'route.recheck': 'Ask for another check',
+      'route.evidence': 'Evidence supplied by AI. Verify it yourself.',
+      'route.feedbackFor': 'Your feedback on “{subject}”',
+      'route.checkSummary': 'View check evidence',
+      'route.resume': 'Resume draft: {subject}',
+      'route.archived': 'The original approach was archived. Wait to compare a new approach or choose to add a requirement.',
+      'route.attach': 'Compare and address this draft to “{subject}”: {summary}',
+      'route.unconfirmed': 'Delivery not confirmed. Return to draft',
+      'route.why': 'Reason and evidence',
+      'route.source': 'Evidence reported by AI, not your acceptance',
+      'route.missing': 'No evidence provided yet.',
+      'route.blocked': 'The impact is unclear. Earlier checks do not apply yet.',
+      'route.noCriteria': 'No criteria yet. Add one below.',
+      'route.adjust': 'Change {subject}',
+      'route.verify': 'Ask AI to verify {subject}',
+      'route.inspect': 'Ask AI to check the impact',
+      'route.details': 'View current approach',
+      'route.longRisk': 'This may be hard to undo. Review the full impact first.',
+      'route.warn': 'Feedback does not stop, approve or undo actions. Other work may continue.',
+      'route.ask': 'What would you change?',
+      'route.scope': 'What should this change affect?',
+      'route.method': 'Change this approach only',
+      'route.boundary': 'Add a constraint',
+      'route.outcome': 'Add a required outcome',
+      'route.methodNote': 'Send feedback without changing your requirements.',
+      'route.ruleNote': 'Keep existing requirements and check again after adding: {text}',
+      'route.replace': 'This replaces your last feedback. Sent messages cannot be recalled.',
+      'route.send': 'Send feedback',
+      'route.save': 'Confirm new requirement',
+      'route.wake': 'Send and wake AI',
+      'route.sent': 'Checking whether this was recorded. Your draft is still here.',
+      'route.safe': 'Summarize the change without paths or sensitive details.',
+      'route.conflict': 'The approach or requirements changed. Compare them first. Your draft is here.',
+      'route.rebase': 'Compared, continue editing',
+      'route.delivery': 'Delivery not yet confirmed',
+      'route.queued': 'Queued. Work may continue.',
+      'route.entered': 'Delivered. Waiting for a reply.',
+      'route.undelivered': 'Not delivered',
+      'route.unanswered': 'No reply this turn',
+      'route.acknowledged': 'AI replied. Check the result.',
+      'route.resend': 'Resend feedback',
+      'route.recent': 'Recent changes',
+      'route.old': 'Based on previous requirements',
+      'route.new': 'Another important change needs attention',
+      'route.yours': 'Your requirements',
+      'route.verifyAgain': 'Please check the actual result of “{subject}” and say what is still unverified.',
+      'route.checkFacts': 'Check the impact of “{subject}”. Report findings only. Do not restore anything.',
+      'route.met': 'AI reports a match. Verify it yourself.',
+      'route.missed': 'AI found a mismatch',
+      'route.changes': '{count} recorded changes',
+      'route.collapse': 'Collapse this reminder',
+      'route.savedOnly': 'Saved as a requirement. Not delivered yet.',
       subtitle: 'See the goal and boundaries the AI understands, correct them, and check the result.',
       modeGroup: 'Questioning mode',
       'mode.deep': 'Deep ask',
@@ -414,6 +560,8 @@ window.__ModuleLoader__.load({
     }
 
     const marks = {
+      route: 'M5 21V11q0-4 4-4h11m-4-4 4 4-4 4M5 15q0-3 4-3h2q3 0 3 3v5m-3-3 3 3 3-3',
+      risk: 'M12 3 2 20h20ZM12 9v4m0 3v.3',
       intent: 'M10 17H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v2M7 7h4M7 10h1M12 7h7a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Zm1 7 2 2 3-4',
       branch: 'M7 16V8m0 6c0-5 10 0 10-6M4 5a3 3 0 1 0 6 0 3 3 0 1 0-6 0m10 0a3 3 0 1 0 6 0 3 3 0 1 0-6 0M4 19a3 3 0 1 0 6 0 3 3 0 1 0-6 0',
       edit: 'm4 16 12-12a2 2 0 0 1 3 0l1 1a2 2 0 0 1 0 3L8 20l-5 1 1-5zm10-10 4 4M13 20h8',
@@ -666,6 +814,38 @@ window.__ModuleLoader__.load({
 .ir-dock-note-quiet .ir-icon { color: var(--ir-note); }
 .ir-dock-error { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 10px; font-size: var(--ir-text-sm); color: var(--ir-ink); background: var(--ir-raised); border: 1px solid var(--ir-missed); border-radius: 10px; }
 .ir-dock-inline { padding: 0; border: 0; background: transparent; display: block; }
+.ir-direction { display: grid; gap: 12px; min-width: 0; overflow-wrap: anywhere; }
+.ir-direction h2 { margin: 0; font-size: var(--ir-text-xl); font-weight: 650; line-height: 1.45; text-wrap: pretty; }
+.ir-direction p { margin: 0; }
+.ir-route-label { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; color: var(--ir-note); font-size: var(--ir-text-sm); font-weight: 600; }
+.ir-route-label .ir-icon { color: var(--ir-pen); }
+.ir-route-risk .ir-icon { color: var(--ir-review); }
+.ir-route-pair { display: grid; gap: 0; padding-block: 4px; }
+.ir-route-point { display: grid; gap: 3px; position: relative; margin-inline-start: 6px; padding: 0 0 14px 20px; }
+.ir-route-point:last-child { padding-bottom: 0; }
+.ir-route-point:not(:last-child)::after { content: ''; position: absolute; inset-inline-start: -1px; top: 12px; bottom: -6px; border-inline-start: 2px solid var(--ir-line); }
+.ir-route-point::before { content: ''; position: absolute; inset-inline-start: -5px; top: 6px; width: 6px; height: 6px; border-radius: 50%; border: 2px solid var(--ir-note); background: var(--ir-paper); }
+.ir-route-point:last-child::before { border-color: var(--ir-pen); background: var(--ir-pen); }
+.ir-route-point strong { font-weight: 600; }
+.ir-route-warning, .ir-direction-receipt { display: grid; gap: 5px; padding: 10px 12px; font-size: var(--ir-text-sm); border-radius: 8px; background: color-mix(in srgb, var(--ir-review) 9%, var(--ir-paper)); }
+.ir-direction-receipt { background: var(--ir-fold); font-size: var(--ir-text-md); }
+.ir-direction-editor { display: grid; gap: 10px; min-width: 0; }
+.ir-direction-editor textarea { margin-top: 6px; width: 100%; min-height: 6em; box-sizing: border-box; resize: vertical; border-radius: 8px; border: 1px solid var(--ir-line); padding: 10px; color: var(--ir-ink); background: var(--ir-fold); font: inherit; }
+.ir-direction-editor select { width: 100%; padding: 6px 8px; }
+.ir-route-rows { border-top: 1px solid var(--ir-rule); padding-top: 6px; }
+.ir-route-rows > summary { font-weight: 600; color: var(--ir-ink); }
+.ir-route-rows > div { margin: 8px 0; overflow-wrap: anywhere; }
+.ir-direction .ir-actions button, .ir-root .ir-route-dock .ir-dock-open { white-space: normal; overflow-wrap: anywhere; padding-block: 6px; }
+.ir-route-dock .ir-dock-main { display: grid; gap: 2px; overflow-wrap: anywhere; }
+.ir-route-dock .ir-dock-text { white-space: normal; overflow: visible; text-overflow: clip; }
+.ir-route-dock .ir-dock-pending { white-space: normal; font-size: var(--ir-text-sm); }
+.ir-root .ir-route-dock { grid-template-columns: minmax(0, 1fr) fit-content(44%); padding-block: 10px; }
+.ir-guided .ir-item-goal .ir-item-text { font-size: var(--ir-text-md); }
+.ir-guided .ir-goal-section { padding: 8px 0; border: 0; border-radius: 0; box-shadow: none; background: transparent; }
+.ir-guided .ir-top { padding: 0; }
+.ir-guided .ir-sticky-head { gap: 6px; }
+.ir-guided .ir-scroll > .ir-route-rows[open] { display: flex; flex-direction: column; gap: 12px; }
+.ir-root .ir-direction :focus-visible, .ir-root .ir-direction:focus-visible { outline: 2px solid var(--ir-pen); outline-offset: 2px; }
 @container (max-width: 380px) {
   .ir-modes-wide { display: none; }
   .ir-modes-narrow { display: inline-flex; }
@@ -687,6 +867,7 @@ window.__ModuleLoader__.load({
 }
 @container ir-dock (max-width: 520px) {
   .ir-dock { grid-template-columns: minmax(0, 1fr); }
+  .ir-root .ir-route-dock { grid-template-columns: minmax(0, 1fr); }
   .ir-dock-side { justify-content: flex-start; }
 }
 @container ir-dock (max-width: 380px) {
@@ -724,6 +905,7 @@ window.__ModuleLoader__.load({
     function createUiStore() {
       const pane = new Map()
       const inline = new Map()
+      const route = new Map()
       const paneEntry = (sessionId) => {
         let entry = pane.get(sessionId)
         if (entry === undefined) {
@@ -741,6 +923,10 @@ window.__ModuleLoader__.load({
         return entry
       }
       return {
+        directionUi(sessionId) {
+          if (!route.has(sessionId)) route.set(sessionId, { drafts: new Map(), seen: new Map() })
+          return route.get(sessionId)
+        },
         paneSource(sessionId) { return paneEntry(sessionId).source },
         enterPane(sessionId) {
           const entry = paneEntry(sessionId)
@@ -769,8 +955,65 @@ window.__ModuleLoader__.load({
           for (const entry of inline.values()) entry.source.set(false)
           pane.clear()
           inline.clear()
+          route.clear()
         },
       }
+    }
+
+    function feedbackStatus(feedback, inbox) {
+      if (!feedback) return null
+      const queues = [inbox?.['next-turn'], inbox?.['next-step']]
+      const known = queues.every(Array.isArray)
+      const queued = known && queues.some(queue => queue.some(m => m?.id === feedback.messageId))
+      const phase = feedback.phase === 'queued' ? !known ? 'delivery' : queued ? 'queued' : 'undelivered' : feedback.phase
+      return { phase, retry: known && !queued && ['undelivered', 'unanswered'].includes(phase) }
+    }
+
+    function relatedChecks(topic, view) {
+      if (view.checksBlocked || !Array.isArray(topic.affected)) return []
+      return view.checks.filter(c => topic.affected.includes(c.criterionId) && c.revision === view.contentRev && c.evidence?.trim())
+    }
+
+    function topicStage(topic, view) {
+      if (topic.kind === 'gap') {
+        const checks = relatedChecks(topic, view)
+        if (checks.some(c => c.result === 'missed')) return 'missed'
+        if (checks.length && checks.length === topic.affected.length && checks.every(c => c.result === 'met')) return 'met'
+        return 'gap'
+      }
+      if (topic.openImpact && topic.evidence && topic.stage === 'reported') return 'evidence'
+      return topic.kind === 'choice' && topic.stage === 'planned' ? 'underway' : topic.stage
+    }
+
+    function consequence(topic, view) {
+      const stage = topicStage(topic, view)
+      if (stage === 'met' || stage === 'missed') return relatedChecks(topic, view).find(c => c.result === stage).evidence
+      return topic.impact
+    }
+
+    // Shared ordering prevents a dock reminder from opening on a different decision.
+    function pickFocus(view, inbox, ui) {
+      const d = view?.direction
+      if (!d?.topics.length) return { topics: [] }
+      const status = feedbackStatus(d.feedback, inbox)
+      const score = topic => {
+        if (topic.risk === 'irreversible' && topic.stage === 'planned') return 0
+        if (topic.openImpact || ['partial', 'failed'].includes(topic.stage)) return 1
+        if (d.feedback?.key === topic.key && ['undelivered', 'unanswered'].includes(status.phase)) return 2
+        if (['gap', 'missed'].includes(topicStage(topic, view)) || relatedChecks(topic, view).some(c => c.result === 'missed')) return 4
+        return topic.stage === 'withdrawn' ? 6 : 5
+      }
+      const seen = topic => ui?.seen.get(topic.key) === topic.at && d.feedback?.key !== topic.key
+      const topics = [...d.topics].sort((a, b) => score(a) - score(b) || Number(seen(a)) - Number(seen(b)) || b.at - a.at)
+      // Folding a risk reduces its footprint, never its priority relative to lower-stakes work.
+      const candidate = topics.find(topic => score(topic) <= 1 || !seen(topic))
+      const first = candidate && view.proposals.length && score(candidate) > 2 ? null : candidate
+      return { topics, first, status, foldedRisk: first && seen(first) ? first : null }
+    }
+
+    function routeAction(t, topic) {
+      if (topic.openImpact) return t('route.inspect')
+      return t(topic.kind === 'gap' ? 'route.verify' : 'route.adjust', { subject: topic.subject })
     }
 
     let opCounter = 0
@@ -850,7 +1093,7 @@ window.__ModuleLoader__.load({
     }
 
     function IntentContent({
-      view, inbox, sessionId, running, t, send, inline, onClose,
+      view, inbox, sessionId, running, t, send, inline, onClose, directionUi,
     }) {
       const [editing, setEditing] = useState(null)
       const [pendingUndo, setPendingUndo] = useState(null)
@@ -863,6 +1106,7 @@ window.__ModuleLoader__.load({
       const busyRef = useRef(false)
       const rowRefs = useRef(new Map())
       const criteriaRef = useRef(null)
+      const requirementsRef = useRef(null)
       const pendingFocusRef = useRef(null)
       const editorRef = useRef(null)
       const deleteCancelRef = useRef(null)
@@ -920,6 +1164,73 @@ window.__ModuleLoader__.load({
       const outcomeTitle = new Map(outcomes.map(item => [item.id, item.text]))
       const hasCurrentReceipt = view?.receipt !== undefined && view.receipt.revision === view.contentRev
       const receipt = hasCurrentReceipt ? view.receipt : undefined
+      const route = useMemo(() => directionUi ?? { drafts: new Map(), seen: new Map() }, [directionUi, sessionId])
+      const [, refreshRoute] = useState(0)
+      const directionRef = useRef(null)
+      const inputRef = useRef(null)
+      const d = view?.direction
+      const { topics, first, status, foldedRisk } = pickFocus(view, inbox, route)
+      const feedback = d?.feedback
+      const selected = topics.find(topic => topic.key === route.selected)
+      const draft = route.drafts.get(route.selected)
+      const topic = draft ? selected ?? draft.topic : selected ?? (foldedRisk ? null : first)
+      const savedDrafts = [...route.drafts.values()].filter(other => other !== draft)
+      const previousImpact = (view?.directionHistory ?? []).filter(row => row.basis !== view.contentRev && row.last.openImpact)
+      const guided = Boolean(topic || topics.length || savedDrafts.length || view?.directionHistory?.length)
+      const draftStale = draft && (!goal || (draft.scope === 'method' && !selected) || (selected && draft.at !== selected.at)
+        || draft.basis !== view?.contentRev || draft.version !== d?.rev || draft.base !== view?.rev)
+      const refresh = () => refreshRoute(n => n + 1)
+      const selectTopic = value => {
+        if (value) route.seen.delete(value.key)
+        route.selected = value?.key
+        route.selectedAt = value?.at
+        route.focus = true
+        refresh()
+      }
+      const updateDraft = patch => {
+        route.drafts.set(topic.key, { ...draft, ...patch })
+        refresh()
+      }
+      const compareDraft = target => {
+        if (target.key !== topic.key && route.drafts.has(target.key)) return
+        route.drafts.delete(topic.key)
+        route.drafts.set(target.key, { ...draft, topic: target, at: target.at, basis: view.contentRev,
+          version: d.rev, base: view.rev, sent: null, wake: false })
+        selectTopic(target)
+      }
+      const startFeedback = () => {
+        const text = topic.openImpact ? t('route.checkFacts', { subject: topic.subject })
+          : topic.kind === 'gap' ? t('route.verifyAgain', { subject: topic.subject }) : topic.alternative ?? ''
+        route.selected = topic.key
+        route.selectedAt = topic.at
+        updateDraft({ topic, at: topic.at, basis: view.contentRev, version: d.rev, base: view.rev, text, scope: 'method', wake: false })
+      }
+      const cancelFeedback = () => {
+        route.drafts.delete(topic.key)
+        selectTopic(selected)
+        setError(null)
+      }
+      useEffect(() => {
+        if (route.focus && directionRef.current) {
+          route.focus = false
+          directionRef.current.focus()
+        }
+      })
+      useEffect(() => {
+        if (draft) inputRef.current?.focus()
+      }, [route, draft?.topic?.key])
+      useEffect(() => {
+        // A successful command result alone does not prove that it reached the projection.
+        for (const [key, pending] of route.drafts) {
+          if (!pending.sent || (feedback?.messageId !== pending.sent && receipt?.messageId !== pending.sent)) continue
+          route.drafts.delete(key)
+          if (route.selected === key) {
+            route.selected = undefined
+            route.focus = true
+          }
+          refreshRoute(n => n + 1)
+        }
+      }, [route, draft, feedback?.messageId, receipt?.messageId])
       // Keeping the original also records “reject”, but does not remove a draft.
       const changes = receipt === undefined ? [] : view.history.filter(entry => entry.changeId === receipt.changeId)
       const rejected = changes.length === 1 && changes[0].action === 'reject' && changes[0].after === null
@@ -1341,6 +1652,7 @@ window.__ModuleLoader__.load({
           h('button', {
             type: 'button', className: 'ir-btn-link ir-jump',
             onClick: () => {
+              if (requirementsRef.current) requirementsRef.current.open = true
               const row = rowRefs.current.get(first.id) ?? criteriaRef.current
               row?.focus({ preventScroll: true })
               row?.scrollIntoView({ block: 'nearest' })
@@ -1527,7 +1839,7 @@ window.__ModuleLoader__.load({
         const inQueue = inboxQueues === undefined ? undefined : inboxQueues.some(queue => queue.some(message => message?.id === receipt.messageId))
         let phase = receipt.phase
         if (phase === 'queued' && inQueue === false) phase = 'undelivered'
-        const statusText = t(`receipt.${phase}`)
+        const statusText = guided && phase === 'undelivered' ? t('route.savedOnly') : t(`receipt.${phase}`)
         const pending = phase !== 'acknowledged'
         const canResend = pending && inQueue === false && phase !== 'entered'
         const statusClass = phase === 'acknowledged' ? 'ir-receipt-ack' : (phase === 'undelivered' ? 'ir-receipt-warn' : 'ir-receipt-pending')
@@ -1620,14 +1932,154 @@ window.__ModuleLoader__.load({
         )
       }
 
-      const modeDisabled = sessionId === undefined || sessionId === null || view === undefined || view === null || busy
+      const directionVersions = () => ({ baseRev: view.rev, contentRev: view.contentRev, directionRev: d.rev })
+      const submitFeedback = async () => {
+        if (busyRef.current || !draft || draftStale || !draft.text.trim() || draft.sent) return
+        const opId = newOpId()
+        const text = draft.text.trim().replace(/[\r\n]+/gu, ' ')
+        const payload = draft.scope === 'method'
+          ? { action: 'feedback', opId, ...directionVersions(), value: { key: topic.key, at: topic.at, text }, wake: draft.wake }
+          : { action: 'edit', opId, baseRev: view.rev, value: { kind: draft.scope, text, locked: true }, wake: draft.wake }
+        const sent = `ir-${opId}`
+        updateDraft({ sent })
+        const ok = await perform(payload, { direction: true })
+        if (!ok && route.drafts.get(topic.key)?.sent === sent) updateDraft({ sent: null })
+      }
+
+      const renderDirectionEditor = () => {
+        const method = draft.scope === 'method'
+        const disabled = busy || Boolean(draft.sent)
+        const unchanged = method && feedback?.key === topic.key && feedback.phase !== 'acknowledged'
+          && feedback.text === draft.text.trim().replace(/\s+/gu, ' ')
+        return h('div', { className: 'ir-direction-editor' },
+          h('label', null, t('route.ask'), h('textarea', {
+            ref: inputRef, disabled, value: draft.text, rows: 3,
+            onChange: event => updateDraft({ text: event.target.value }),
+            onKeyDown: event => {
+              if (event.key === 'Escape' && !event.isComposing && !event.nativeEvent?.isComposing) cancelFeedback()
+            },
+          })),
+          h('select', { 'aria-label': t('route.scope'), value: draft.scope, disabled,
+            onChange: event => updateDraft({ scope: event.target.value }),
+          }, ['method', 'boundary', 'outcome'].map(value => h('option', { key: value, value }, t(`route.${value}`)))),
+          h('p', { className: 'ir-muted' }, method ? t('route.methodNote') : t('route.ruleNote', { text: draft.text })),
+          method && feedback ? h('p', { className: 'ir-route-warning' }, t(unchanged ? 'route.unchanged' : 'route.replace'), ' ', feedback.text) : null,
+          draftStale ? h('div', { className: 'ir-route-warning' },
+            t('route.conflict'), h('div', null, t('route.before'), ' · ', draft.topic.summary),
+            goal ? h('div', null, t('route.yours'), ' · ', goal.text) : null,
+            !selected ? h('div', null, t('route.archived')) : null,
+            goal && (selected || !method) ? h('button', { type: 'button', className: 'ir-btn-secondary', disabled: busy,
+              onClick: () => compareDraft(topic),
+            }, t('route.rebase')) : null,
+            !selected && method ? topics.filter(other => !route.drafts.has(other.key)).map(other => h('button', {
+              key: other.key, type: 'button', className: 'ir-btn-secondary', disabled: busy, onClick: () => compareDraft(other),
+            }, t('route.attach', { subject: other.subject, summary: other.summary }))) : null,
+          ) : null,
+          h('label', { className: 'ir-checkbox' }, h('input', { type: 'checkbox', disabled, checked: draft.wake,
+            onChange: event => updateDraft({ wake: event.target.checked }),
+          }), t('route.wake')),
+          draft.sent ? h('div', { role: 'status', className: 'ir-muted' }, t('route.sent')) : null,
+          draft.sent && !busy ? h('button', { type: 'button', className: 'ir-btn-link',
+            onClick: () => updateDraft({ sent: null, wake: false }),
+          }, t('route.unconfirmed')) : null,
+          h('div', { className: 'ir-actions' },
+            h('button', { type: 'button', disabled: disabled || !draft.text.trim() || Boolean(draftStale || unchanged),
+              className: 'ir-btn-primary ir-direction-send', onClick: submitFeedback,
+            }, t(method ? 'route.send' : 'route.save')),
+            h('button', { type: 'button', className: 'ir-btn-ghost', disabled: busy, onClick: cancelFeedback }, t('cancel')),
+          ),
+        )
+      }
+
+      const renderFeedback = () => !feedback ? null : h('div', { className: 'ir-direction-receipt' },
+        h('div', { className: 'ir-muted' }, t('route.feedbackFor', { subject: topics.find(t => t.key === feedback.key).subject })),
+        h('strong', null, t(`route.${status.phase}`)),
+        h('p', null, feedback.text),
+        feedback.impact ? h('p', { className: 'ir-muted' }, feedback.impact) : null,
+        status.retry ? h('button', { type: 'button', className: 'ir-btn-secondary', disabled: busy,
+          onClick: () => perform({ action: 'retryFeedback', opId: newOpId(), ...directionVersions(), value: { id: feedback.id } }),
+        }, t('route.resend')) : null,
+      )
+
+      const renderDirection = () => {
+        const others = topics.filter(t => t.key !== topic?.key && t.key !== foldedRisk?.key)
+        const point = (label, value) => h('div', { className: 'ir-route-point' },
+          h('span', { className: 'ir-muted' }, label), h('strong', null, value))
+        const history = view.directionHistory ?? []
+        const old = history.find(row => row.key === topic?.key && row.basis === topic?.basis)?.last
+        const risk = topic && (topic.risk === 'irreversible' || topic.openImpact || ['partial', 'failed'].includes(topic.stage))
+        const related = topic ? relatedChecks(topic, view) : []
+        return h('section', { key: 'direction', className: 'ir-direction', tabIndex: -1, ref: directionRef, 'aria-label': t('route.title') },
+          foldedRisk && foldedRisk.key !== topic?.key ? h('button', {
+            type: 'button', className: 'ir-btn-secondary ir-folded-risk', onClick: () => selectTopic(foldedRisk),
+          }, mark('risk'), t(foldedRisk.openImpact ? 'route.earlier' : 'route.planned'), ' · ', foldedRisk.openImpact?.summary ?? foldedRisk.impact) : null,
+          !foldedRisk && topic && first && first.key !== topic.key ? h('button', {
+            type: 'button', className: 'ir-btn-secondary', onClick: () => selectTopic(first),
+          }, t('route.new'), ' · ', first.subject, ' · ', first.openImpact?.summary ?? first.impact) : null,
+          savedDrafts.map(other => h('button', { key: other.topic.key, type: 'button', className: 'ir-btn-link ir-resume-draft',
+            onClick: () => selectTopic(other.topic),
+          }, t('route.resume', { subject: other.topic.subject }))),
+          topic ? h(React.Fragment, null,
+            h('div', { className: `ir-route-label${risk ? ' ir-route-risk' : ''}` }, mark(risk ? 'risk' : 'route'),
+              topic.at <= view.inheritedThrough ? t('route.inherited') : null, t(draft && !selected ? 'route.old' : `route.${topicStage(topic, view)}`), ' · ', topic.subject),
+            !draft && selected && route.selectedAt !== selected.at ? h('p', { className: 'ir-muted' }, t('route.detailsChanged')) : null,
+            h('h2', null, consequence(topic, view)),
+            topic.openImpact && topic.openImpact.at !== topic.at
+              ? h('p', { className: 'ir-route-warning' }, t('route.previous', { text: topic.openImpact.summary })) : null,
+            h('div', { className: 'ir-route-pair' },
+              old && old.summary !== topic.summary ? point(t('route.before'), old.summary) : null,
+              point(t('route.title'), topic.summary),
+              topic.alternative ? point(t('route.next'), topic.alternative) : null,
+            ),
+            view.checksBlocked ? h('p', { className: 'ir-muted' }, t('route.blocked')) : null,
+            !criteria.length ? h('p', { className: 'ir-muted' }, t('route.noCriteria')) : null,
+            risk || draft ? h('p', { className: 'ir-route-warning' }, risk && topic.stage === 'planned' ? t('route.notStarted') : null, t('route.warn')) : null,
+            draft ? renderDirectionEditor() : h('div', { className: 'ir-actions' },
+              h('button', { type: 'button', className: 'ir-btn-primary ir-adjust', disabled: busy || editing !== null, onClick: startFeedback }, topicStage(topic, view) === 'met' ? t('route.recheck') : routeAction(t, topic)),
+              feedback?.key !== topic.key ? h('button', { type: 'button', className: 'ir-btn-ghost', onClick: () => {
+                route.seen.set(topic.key, topic.at)
+                selectTopic(null)
+              } }, t('route.collapse')) : null,
+            ),
+            h('details', { className: 'ir-route-rows', key: `evidence-${topic.at}` },
+              h('summary', null, t('route.why')),
+              topic.why ? h('div', null, topic.why) : null,
+              h('div', { className: 'ir-muted' }, t(topic.evidence || related.length ? 'route.source' : 'route.missing')),
+              topic.evidence ? h('div', null, topic.evidence) : null,
+              related.map(c => h('div', { key: c.criterionId }, t(`route.${c.result}`), ' · ', c.evidence)),
+            ),
+          ) : null,
+          renderFeedback(),
+          previousImpact.length ? h('details', { className: 'ir-route-rows' }, h('summary', null, t('route.oldRisk')),
+            previousImpact.map(row => h('div', { key: `${row.basis}:${row.key}` }, t('route.old'), ' · ', row.last.openImpact.summary)),
+          ) : null,
+          others.length ? h('details', { className: 'ir-route-rows' },
+            h('summary', null, t('route.other', { count: others.length })),
+            others.map(other => h('div', { key: other.key }, h('button', { type: 'button', className: 'ir-btn-secondary',
+              onClick: () => selectTopic(other),
+            }, other.subject, ' · ', other.impact))),
+          ) : null,
+          history.length ? h('details', { className: 'ir-route-rows' }, h('summary', null, t('route.recent')),
+            [...history].reverse().map(row => h('div', { key: `${row.basis}:${row.key}` },
+              h('div', { className: 'ir-muted' }, row.basis !== view.contentRev ? t('route.old') : t('route.changes', { count: row.count })),
+              h('strong', null, row.last.subject), ' · ', row.first.summary,
+              row.first.at !== row.last.at ? h('div', null, row.last.summary) : null,
+              row.last.openImpact ? h('div', null, t('route.previous', { text: row.last.openImpact.summary })) : null,
+              row.lastFeedback ? h('div', null, row.lastFeedback.text, row.lastFeedback.impact ? ` · ${row.lastFeedback.impact}` : '') : null,
+            )),
+          ) : null,
+          h('p', { className: 'ir-muted' }, t('route.intro')),
+        )
+      }
+
+      const modeDisabled = sessionId === undefined || sessionId === null || view === undefined || view === null || busy || Boolean(view?.incompatible)
       const modeValue = view?.mode ?? 'balance'
       const rootChildren = [
         h('style', { key: 'style' }, CSS),
         h('div', { key: 'titlebar', className: 'ir-titlebar' },
           h('div', { className: 'ir-title-block' },
-            h('div', { className: 'ir-title', 'aria-description': t('subtitle') }, mark('intent'), h('span', null, t('title'))),
-            h('div', { className: 'ir-subtitle' }, t('subtitle')),
+            h('div', { className: 'ir-title', 'aria-description': t('subtitle') }, mark(guided ? 'route' : 'intent'), h('span', null, t(guided ? 'route.title' : 'title'))),
+            guided ? null : h('div', { className: 'ir-subtitle' }, t('subtitle')),
           ),
           busy ? h('span', { className: 'ir-muted', role: 'status' }, t('review.saving')) : null,
           onClose !== undefined ? h('button', {
@@ -1671,11 +2123,12 @@ window.__ModuleLoader__.load({
           ),
         ),
       ]
+      if (view?.incompatible) return h('div', { className: 'ir-root ir-notice', role: 'alert' }, rootChildren[0], t('route.incompatible'))
       if (error !== null) {
         rootChildren.push(h('div', { key: 'error', ref: errorRef, className: 'ir-notice ir-notice-error', role: 'alert' },
-          h('div', { className: 'ir-notice-text' }, t(`errors.${error.category}`)),
+          h('div', { className: 'ir-notice-text' }, t(error.options?.direction && error.category === 'input' ? 'route.safe' : `errors.${error.category}`)),
           h('div', { className: 'ir-actions' },
-            error.retryable && error.payload !== undefined ? h('button', {
+            error.retryable && !error.options?.direction && error.payload !== undefined ? h('button', {
               type: 'button',
               className: 'ir-btn-secondary',
               disabled: busy,
@@ -1719,6 +2172,7 @@ window.__ModuleLoader__.load({
         if (editing?.type === 'restart') {
           rootChildren.push(h('div', { key: 'restart', className: 'ir-section' }, renderEditing()))
         } else {
+          if (guided && (topic || foldedRisk)) rootChildren.push(renderDirection())
           if (view.proposals.length > 0) {
             rootChildren.push(h('div', { key: 'proposals', className: 'ir-section ir-review' },
               h('div', { className: 'ir-section-head' },
@@ -1731,9 +2185,11 @@ window.__ModuleLoader__.load({
           if (view.receipt !== undefined) {
             rootChildren.push(h('div', { key: 'receipt', className: 'ir-section-block' }, renderReceipt()))
           }
+          if (guided && !topic && !foldedRisk) rootChildren.push(renderDirection())
+          const requirementStart = rootChildren.length
           if (view.requestRef !== undefined) rootChildren.push(h('div', { key: 'request', className: 'ir-request' }, renderRequest()))
-          if (goal !== undefined && criteria.length > 0) rootChildren.push(renderOverview())
-          const showValue = goal !== undefined && !view.history?.some(entry => entry.actor === 'user')
+          if (!guided && goal !== undefined && criteria.length > 0) rootChildren.push(renderOverview())
+          const showValue = !guided && goal !== undefined && !view.history?.some(entry => entry.actor === 'user')
           const valueBlock = showValue ? h('div', { key: 'value', className: 'ir-value' },
             h('div', { className: 'ir-value-title' }, t('value.title')),
             h('p', { className: 'ir-value-body' }, t('value.body')),
@@ -1827,6 +2283,18 @@ window.__ModuleLoader__.load({
             }
           }
           if (valueBlock !== null) rootChildren.push(valueBlock)
+          if (guided && goal) {
+            const detail = rootChildren.splice(requirementStart)
+            rootChildren.push(h('details', { key: 'requirements', className: 'ir-route-rows', ref: requirementsRef,
+              ...(editing !== null || pendingUndo !== null ? { open: true } : {}),
+            }, h('summary', null, t('route.yours'), ' · ', goal.text), ...detail))
+            if (criteria.length) {
+              const missed = criteria.find(item => resultOf(item) === 'missed')
+              rootChildren.push(h('details', { key: 'evidence', className: 'ir-route-rows' },
+                h('summary', null, missed ? t('review.firstMiss', { text: missed.text }) : t('route.checkSummary')),
+                renderOverview()))
+            }
+          }
           const historyBlock = goal === undefined && view.hasRequest === true ? null : renderHistory()
           if (historyBlock !== null) rootChildren.push(h('div', { key: 'history', className: 'ir-section-block' }, historyBlock))
         }
@@ -1843,11 +2311,14 @@ window.__ModuleLoader__.load({
             boundaries.length === 0 ? t('fixedNoBoundaries') : boundaries.map(item => shortText(item.text, 100)).join(' · ')),
         ),
       )
-      return h('div', { className: `ir-root ${inline ? 'ir-inline' : 'ir-pane'}`, 'aria-busy': busy },
+      const routeAnnouncement = topic ? `${t(`route.${topicStage(topic, view)}`)} · ${consequence(topic, view)}` : ''
+      return h('div', { className: `ir-root ${inline ? 'ir-inline' : 'ir-pane'}${guided ? ' ir-guided' : ''}`, 'aria-busy': busy },
         rootChildren[0],
-        h('div', { key: 'sticky-head', className: 'ir-sticky-head' }, rootChildren[1], rootChildren[2], fixedSummary),
-        h('div', { key: 'scroll-body', className: 'ir-scroll' }, ...rootChildren.slice(3)),
-        h('div', { key: `announce-${announce.key}`, className: 'ir-sr', role: 'status', 'aria-live': 'polite' }, announce.text),
+        h('div', { key: 'sticky-head', className: 'ir-sticky-head' }, rootChildren[1], guided ? null : rootChildren[2], guided ? null : fixedSummary),
+        h('div', { key: 'scroll-body', className: 'ir-scroll' }, ...rootChildren.slice(3),
+          guided ? h('details', { className: 'ir-route-rows' }, h('summary', null, t('modeGroup'), ' · ', t(`mode.${modeValue}`)), rootChildren[2]) : null),
+        h('div', { key: guided ? 'route-announcement' : `announce-${announce.key}`, className: 'ir-sr', role: 'status', 'aria-live': 'polite' },
+          h('span', { key: announce.key }, announce.text), routeAnnouncement, status ? t(`route.${status.phase}`) : null),
       )
     }
 
@@ -1869,6 +2340,8 @@ window.__ModuleLoader__.load({
         reportSidebarState(tabInfo.sidebar.expanded)
       }, [reportSidebarState, tabInfo.sidebar.expanded])
       return h(IntentContent, {
+        key: sessionId,
+        directionUi: visibility.directionUi(sessionId),
         view,
         inbox,
         sessionId,
@@ -1883,7 +2356,7 @@ window.__ModuleLoader__.load({
     function IntentDock(props) {
       const {
         sessionId, useProjection, useSession, t, usePaneVisible, useInlineOpen,
-        send, openManual, closeInline,
+        send, openManual, closeInline, directionUi,
       } = props
       const view = useProjection('intentRouter')
       const inbox = useProjection('inbox')
@@ -1917,9 +2390,12 @@ window.__ModuleLoader__.load({
       }, [send, view])
 
       if (paneVisible) return null
+      if (view?.incompatible) return h('div', { className: 'ir-root ir-notice', role: 'alert' }, h('style', null, CSS), t('route.incompatible'))
       if (inlineOpen) {
         return h('div', { className: 'ir-root ir-dock-inline' },
           h(IntentContent, {
+            key: sessionId,
+            directionUi,
             view,
             inbox,
             sessionId,
@@ -1950,6 +2426,23 @@ window.__ModuleLoader__.load({
                 ? t('dock.noGoal')
                 : (boundary === undefined ? goal.text : `${goal.text} · ${boundary.text}`)
       const pending = !noSession && viewReady && Array.isArray(view.proposals) && view.proposals.length > 0
+      const { first, topics, status } = pickFocus(view, inbox, directionUi)
+      const reminder = !noSession && first
+      const feedback = reminder && view.direction.feedback?.key === first.key ? status : null
+      const openFocus = () => {
+        if (directionUi) {
+          if (!directionUi.drafts.has(directionUi.selected)) {
+            if (first) directionUi.seen.delete(first.key)
+            directionUi.selected = first?.key
+            directionUi.selectedAt = first?.at
+          }
+          directionUi.focus = Boolean(first)
+        }
+        openManual()
+      }
+      const earlier = reminder && first.openImpact && first.openImpact.at !== first.at
+      const important = reminder && (earlier ? first.openImpact.summary : consequence(first, view))
+      const actionLabel = reminder && (feedback || first.subject.length > 32 ? t('route.details') : routeAction(t, first))
       const note = waiting
         ? h('div', { key: 'dock-note', className: 'ir-dock-note', role: 'status' }, mark('clock'), h('span', null, t('empty.waitingBody')))
         : afterTurn
@@ -1957,8 +2450,15 @@ window.__ModuleLoader__.load({
           : null
       return h('div', { className: `ir-root ir-dock-root${waiting ? ' ir-dock-waiting' : ''}` },
         h('style', null, CSS),
-        h('div', { className: 'ir-dock' },
-          h('div', { className: 'ir-dock-main' },
+        h('div', { className: reminder ? 'ir-dock ir-route-dock' : 'ir-dock' },
+          reminder ? h('div', { className: 'ir-dock-main', role: 'status' },
+            h('span', { className: 'ir-route-label' }, mark(first.risk === 'irreversible' ? 'risk' : 'route'),
+              first.at <= view.inheritedThrough ? t('route.inherited') : null,
+              t(earlier ? 'route.earlier' : `route.${topicStage(first, view)}`), feedback ? t(`route.${feedback.phase}`) : null),
+            h('span', { className: 'ir-dock-text' }, important.length > 132
+              ? t(first.risk === 'irreversible' ? 'route.longRisk' : 'route.details') : important),
+            pending || topics.length > 1 ? h('span', { className: 'ir-dock-pending' }, t('route.other', { count: topics.length - 1 + view.proposals.length })) : null,
+          ) : h('div', { className: 'ir-dock-main' },
             h('span', { className: 'ir-dock-prefix' }, mark('intent'), t('dock.prefix')),
             noSession || goal === undefined ? null : h('span', { className: `ir-source ir-source-${goal.source} ir-dock-source` }, t(`source.${goal.source}`)),
             h('span', { className: 'ir-dock-text', title: summary }, summary),
@@ -1969,10 +2469,10 @@ window.__ModuleLoader__.load({
               type: 'button',
               className: 'ir-btn-accent ir-dock-open',
               disabled: noSession,
-              onClick: openManual,
+              onClick: reminder ? openFocus : openManual,
             },
-              h('span', { className: 'ir-dock-cta-wide' }, t('dock.refineWide')),
-              h('span', { className: 'ir-dock-cta-short' }, t('dock.refineShort')),
+              reminder ? actionLabel : h('span', { className: 'ir-dock-cta-wide' }, t('dock.refineWide')),
+              reminder ? null : h('span', { className: 'ir-dock-cta-short' }, t('dock.refineShort')),
               mark('next'),
             ),
             h('select', {
@@ -2062,6 +2562,7 @@ window.__ModuleLoader__.load({
           order: 30,
           locale: NS,
           inject: sessionId => ({
+            directionUi: store.directionUi(sessionId),
             hooks: {
               paneVisible: store.paneSource(sessionId),
               inlineOpen: store.inlineSource(sessionId),
