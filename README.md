@@ -73,7 +73,7 @@ The original Skill converges a vague request before work starts. The plugin keep
 
 Installation affects every session in the chosen profile. Use a recoverable profile and check the plugin version on [npm](https://www.npmjs.com/package/dsh-myintent) or [GitHub Releases](https://github.com/angel291592/dsh-myintent/releases).
 
-1. Confirm DSH satisfies the manifest range `^0.3.0-rc.2` (3.0.0 checked on `0.3.0-rc.4`; earlier releases on `0.3.0-rc.3`) and record how to disable or uninstall the bundle.
+1. Confirm DSH satisfies the manifest range `^0.3.0-rc.2` (3.0.0 package installation was checked on `0.3.0-rc.4`; earlier releases on `0.3.0-rc.3`) and record how to disable or uninstall the bundle.
 2. Run `dsh plugin --profile <profile> add dsh-myintent@3.0.0` to install the published npm release. In DSH's Add plugin field, enter the npm package spec `dsh-myintent@3.0.0`; the repository, directory-listing, and npm package names are the same lowercase `dsh-myintent`. The old `dsh-intent-router` name belongs to the 1.x line. Do not edit the profile by hand, link this checkout as a local bundle, or copy files into DSH. Once installed from npm, DSH's plugin manager can check for newer published versions and offer an update.
 3. Start a new conversation. Send a fictional request, or open the strip next to the input: while the AI runs before its first draft, the waiting note should appear; after a greeting with no draft, it should switch to “No intent recorded for this turn.” Try “Write the goal”, then edit an item and check the receipt.
 4. To remove it, disable or uninstall `dsh-myintent` in the plugin manager and confirm the dock, pane, command, and tool are gone. Existing sessions remain in DSH.

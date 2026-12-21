@@ -14,7 +14,7 @@
 dsh plugin --profile <profile> add dsh-myintent@3.0.0
 ```
 
-The plugin targets DeepSeek Harness `^0.3.0-rc.2` and was checked on `0.3.0-rc.4`. See the [plugin guide](https://github.com/angel291592/dsh-myintent/blob/main/docs/dsh-plugin.md) for compatibility, privacy, and recovery.
+The plugin targets DeepSeek Harness `^0.3.0-rc.2`; its package installation was checked on `0.3.0-rc.4`. See the [plugin guide](https://github.com/angel291592/dsh-myintent/blob/main/docs/dsh-plugin.md) for compatibility, privacy, recovery, and the verification limits of this release.
 
 [npm](https://www.npmjs.com/package/dsh-myintent/v/3.0.0) · [All releases](https://github.com/angel291592/dsh-myintent/releases)
 
@@ -34,6 +34,6 @@ The plugin targets DeepSeek Harness `^0.3.0-rc.2` and was checked on `0.3.0-rc.4
 dsh plugin --profile <profile> add dsh-myintent@3.0.0
 ```
 
-插件支持 DeepSeek Harness `^0.3.0-rc.2`，并在 `0.3.0-rc.4` 上检查。兼容范围、隐私和恢复办法见[插件说明](https://github.com/angel291592/dsh-myintent/blob/main/docs/dsh-plugin.md)。
+插件支持 DeepSeek Harness `^0.3.0-rc.2`，已在 `0.3.0-rc.4` 上检查包安装。兼容范围、隐私、恢复办法和本版本仍待验证的部分见[插件说明](https://github.com/angel291592/dsh-myintent/blob/main/docs/dsh-plugin.md)。
 
 [npm](https://www.npmjs.com/package/dsh-myintent/v/3.0.0) · [全部版本](https://github.com/angel291592/dsh-myintent/releases)

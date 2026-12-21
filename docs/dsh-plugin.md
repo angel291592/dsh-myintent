@@ -377,6 +377,43 @@ old session is written when no main session is on screen.
 
 ### Release status
 
+**3.0.0 pre-publication verification (2026-12-21).** On Windows, the candidate
+`f57e9eed72a0f0646df80b811623a242b3b38a10` passed seven runtime/helper syntax checks, all five
+Node suites (**101/101**), the Python self-test (175/175), frontmatter, documentation checks,
+and `git diff --check`. `scripts/release.mjs build` produced the 13-file, 69,369-byte tarball
+with SHA-256 `941a270e1e9a922cdc0a8e90d89a93d16fed67dc77fe151409905b771c7af753`, SHA-1
+`8774117e6e4f3837d36887159c7304248b611efd`, integrity
+`sha512-P7iZg0Zsh3Tk2Cajoo/MpRFXYy8tQO00bwYjAkU6Eqta3sGP1xDJ0l2cq30YtSpyLyzwXcY7PEti86ly5IcJ9g==`,
+and content digest `4dfc303883ca180cf91ab9b73f8a8968c13abdf5b3239dc6d63f9d2abf1902c1`.
+
+- **Isolated package and host loading.** The local tarball installed into a fresh,
+  process-local DSH `0.3.0-rc.4` profile through the official `dsh plugin` CLI. Its manifest and
+  composed configuration showed `dsh-myintent@3.0.0`, the package contained the expected 13
+  files, and `client.js` had SHA-256
+  `596af57bfff4ef866f3b1647b2e67413298240e5ee39ab5728a6db341e2c81b1`. The plugin package was then
+  removed; its manifest dependency, package link, and composed layer were gone. No daily profile
+  was used for installation or testing.
+- **Real-model spot checks and their limit.** A greeting and an advisory ordering request ran
+  through a currently configured real model route in an isolated `0.3.0-rc.4` headless profile.
+  Neither used intent tools. A clear fictional cleanup-plan task with two same-name contracts
+  recorded AI-authored requirements, reported a planned consequential choice about possibly
+  losing a signature page, wrote only the new plan file in an isolated scratch directory, read it
+  back, and submitted evidence-bearing AI checks. The stored direction had `direction.rev = 1`,
+  one planned choice topic with its alternative and affected criteria, and three `met` AI-reported
+  checks. Before succeeding, the model made four malformed intent-tool calls in the same run and
+  spent 16 model rounds in total. The tool guidance and invalid-argument replies were then made
+  explicit about permitted fields, nested `report`, and one corrected retry. **That revised wording
+  was not re-tested against a live model before publication.** These are single-run observations,
+  not reliability or safety-rate evidence; they do not verify the deleted-file scenario on real
+  documents.
+- **Rendered interface not verified.** The isolated web server loaded the candidate scripts, but
+  automated observation of the new window returned only an empty accessibility structure and
+  screenshot capture failed with `WINDOW_CHANGED`. A control web profile without this plugin
+  behaved the same way in that browser window. Rendered pane/dock layout, pixels, contrast,
+  responsive wrapping, keyboard focus, screen-reader output, and live feedback delivery in the web
+  UI remain unverified for 3.0.0. Offline client tests establish structure only. The 2.0.0 desktop
+  checks below are historical and are not evidence for this interface.
+
 As of **2026-12-18**, on Windows:
 
 - **Published 2.0.0 (repository renamed to `angel291592/dsh-myintent`):** npm `latest` is
