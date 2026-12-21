@@ -8,8 +8,12 @@
 
 import {
   AI_ACTIONS,
+  STATE_VERSION,
+  closeDirection,
   createEmptyState,
   decide,
+  directionHistory,
+  effectiveChecks,
   messageIdFor,
   postEquals,
   stableStringify,
@@ -55,24 +59,31 @@ function extractText(content) {
   return { text: parts.join('\n').trim(), hasAttachments }
 }
 
+function futureVersion(version) {
+  return Number.isSafeInteger(version) && version > STATE_VERSION
+}
+
 function isOwnInjectedMessage(message) {
   if (!isPlainObject(message) || message.role !== 'user') return false
   const source = message.source
   if (!isPlainObject(source)) return false
   return source.kind === 'intent-router'
     && source.type === 'intent-router/change'
-    && source.version === 1
+    && Number.isSafeInteger(source.version) && source.version >= 1
     && source.origin === 'user'
     && typeof message.id === 'string'
-    && isPlainObject(source.request)
+    && (futureVersion(source.version) || isPlainObject(source.request))
 }
 
 function applyHumanInboxMessage(state, message) {
   const source = message.source
+  // An unsupported format need not have any of the current request fields.
+  if (futureVersion(source.version)) return { ...state, incompatible: true }
   const request = source.request
   if (typeof request.opId !== 'string' || message.id !== messageIdFor(request.opId)) return state
   if (source.opId !== request.opId || source.action !== request.action) return state
   if (source.baseRev !== request.baseRev || source.contentRev !== state.contentRev) return state
+  if (source.version !== (source.post?.direction ? 2 : 1) || (state.direction && source.version === 1)) return state
   try {
     validatePost(source.post)
   } catch {
@@ -89,6 +100,9 @@ function applyHumanInboxMessage(state, message) {
   if (source.changeId !== result.changeId) return state
   if (result.changeId !== undefined && result.post.receipt !== undefined
     && result.post.receipt.messageId !== message.id) return state
+  if (request.action === 'feedback' || request.action === 'retryFeedback') {
+    return { ...result.state, queuedFeedbackPost: result.post }
+  }
   return result.state
 }
 
@@ -134,15 +148,18 @@ function applyToolResult(state, event) {
     ? data.meta.intentRouter
     : undefined
   if (marker === undefined) return carryCachedView(state, base)
+  if (marker.type !== 'intent-router/post' || marker.callId !== callId || message?.role !== 'tool') {
+    return carryCachedView(state, base)
+  }
+  if (futureVersion(marker.version) || futureVersion(marker.stateVersion)) return { ...base, incompatible: true }
   for (const key of Object.keys(marker)) {
     if (!['type', 'version', 'stateVersion', 'callId', 'action', 'baseRev', 'contentRev', 'post'].includes(key)) {
       return carryCachedView(state, base)
     }
   }
-  if (marker.stateVersion !== undefined && marker.stateVersion !== 1) return carryCachedView(state, base)
-  if (marker.type !== 'intent-router/post' || marker.version !== 1 || marker.callId !== callId) {
-    return carryCachedView(state, base)
-  }
+  const version = marker.post?.direction ? 2 : 1
+  if (marker.version !== version || (state.direction && version === 1)
+    || (version === 2 ? marker.stateVersion !== 2 : marker.stateVersion !== undefined && marker.stateVersion !== 1)) return carryCachedView(state, base)
   if (typeof marker.baseRev !== 'number' || !Number.isSafeInteger(marker.baseRev) || marker.baseRev < 0) {
     return carryCachedView(state, base)
   }
@@ -165,6 +182,7 @@ function applyToolResult(state, event) {
   if (Object.hasOwn(args, 'opId')) return carryCachedView(state, base)
   if (args.action !== pending.action || args.baseRev !== marker.baseRev) return carryCachedView(state, base)
   if (args.contentRev !== undefined && args.contentRev !== marker.contentRev) return carryCachedView(state, base)
+  if (version === 1 && (['report', 'respond'].includes(args.action) || (args.directionRev !== undefined && args.directionRev !== 0))) return carryCachedView(state, base)
   let result
   try {
     result = decide(base, { ...args, opId: callId }, 'ai')
@@ -186,18 +204,35 @@ export function init() {
   return createEmptyState()
 }
 
+function feedbackDelivered(state, message) {
+  const f = state.direction?.feedback
+  if (!f || f.phase !== 'queued' || message.id !== f.messageId || !isOwnInjectedMessage(message)) return state
+  const source = message.source
+  const { request } = source
+  if (source.version !== 2 || !['feedback', 'retryFeedback'].includes(request.action)
+    || request.action !== source.action || request.opId !== source.opId || messageIdFor(request.opId) !== message.id
+    || source.contentRev !== f.basis || source.baseRev !== request.baseRev || source.changeId !== undefined
+    || !state.queuedFeedbackPost || !postEquals(source.post, state.queuedFeedbackPost)) return state
+  const op = state.operations.find(o => o.id === request.opId)
+  if (op?.actor !== 'user' || op.fingerprint !== stableStringify(request)) return state
+  const next = { ...state, direction: { ...state.direction, feedback: { ...f, phase: 'entered' } } }
+  delete next.queuedFeedbackPost
+  return next
+}
+
 /**
  * Pure synchronous fold over one committed session event. Unrelated events
  * return the exact incoming state reference.
  */
 export function apply(state, event) {
   try {
-    if (!isPlainObject(event) || typeof event.type !== 'string') return state
+    if (state.incompatible || !isPlainObject(event) || typeof event.type !== 'string') return state
     switch (event.type) {
       case 'user/message': {
         const data = event.data
         if (!isPlainObject(data)) return state
-        let next = state
+        if (isOwnInjectedMessage(data) && futureVersion(data.source.version)) return { ...state, incompatible: true }
+        let next = feedbackDelivered(state, data)
         // A delivery confirmation only advances the receipt.
         const receipt = next.receipt
         if (receipt !== undefined && data.id === receipt.messageId
@@ -221,6 +256,7 @@ export function apply(state, event) {
         const checks = resetChecksForState(next.checks, next.items, contentRev)
         return {
           ...next,
+          ...closeDirection(next, 'content'),
           hasRequest: true,
           requestRef,
           rev,
@@ -234,14 +270,18 @@ export function apply(state, event) {
         for (const message of inserted) {
           if (!isOwnInjectedMessage(message)) continue
           next = applyHumanInboxMessage(next, message)
+          if (next.incompatible) break
         }
         return next
       }
       case 'turn/end': {
+        const feedback = state.direction?.feedback
+        const next = feedback?.phase === 'entered'
+          ? { ...state, direction: { ...state.direction, feedback: { ...feedback, phase: 'unanswered' } } }
+          : state
         const receipt = state.receipt
-        if (receipt === undefined) return state
-        if (receipt.phase !== 'queued' && receipt.phase !== 'entered') return state
-        return { ...state, receipt: { ...receipt, phase: 'unanswered' } }
+        if (!receipt || !['queued', 'entered'].includes(receipt.phase)) return next
+        return { ...next, receipt: { ...receipt, phase: 'unanswered' } }
       }
       case 'tool/call':
         return applyToolCall(state, event)
@@ -251,10 +291,10 @@ export function apply(state, event) {
         if (!isPlainObject(event.data) || event.data.inherited !== true) return state
         const hasReceipt = state.receipt !== undefined
         const hasPending = Object.keys(state.pendingCalls).length > 0
-        if (!hasReceipt && !hasPending) return state
-        const next = { ...state, pendingCalls: {} }
+        if (!hasReceipt && !hasPending && !state.direction) return state
+        const next = { ...state, ...closeDirection(state, 'fork'), pendingCalls: {} }
         if (hasReceipt) delete next.receipt
-        return hasReceipt ? next : carryCachedView(state, next)
+        return hasReceipt || state.direction ? next : carryCachedView(state, next)
       }
       default:
         return state
@@ -281,7 +321,10 @@ export function view(state) {
     items: state.items,
     proposals: state.proposals,
     ...(state.receipt === undefined ? {} : { receipt: state.receipt }),
-    checks: state.checks,
+    ...effectiveChecks(state),
+    ...(state.direction ? { direction: state.direction, directionHistory: directionHistory(state) } : {}),
+    ...(state.incompatible ? { incompatible: true } : {}),
+    ...(state.inheritedThrough === undefined ? {} : { inheritedThrough: state.inheritedThrough }),
     history: state.history,
   }
   viewCache.set(state, next)
@@ -290,7 +333,7 @@ export function view(state) {
 
 export const projectionDefinition = Object.freeze({
   key: 'intentRouter',
-  stateVersion: 1,
+  stateVersion: STATE_VERSION,
   stateSchema,
   init,
   apply,

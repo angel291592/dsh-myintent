@@ -412,11 +412,11 @@ test('resend refuses queued or already acknowledged receipts and succeeds only a
   assert.equal(host.calls.injected.length, 2)
 })
 
-test('tool registration exposes only read/propose/ack/check with schema and guidance', () => {
+test('tool registration includes direction reporting but no user actions', () => {
   const host = createHost()
   const tool = host.toolDef
   assert.equal(tool.name, 'intent_alignment')
-  assert.deepEqual(tool.parameters.properties.action.enum, ['read', 'propose', 'ack', 'check'])
+  assert.deepEqual(tool.parameters.properties.action.enum, ['read', 'propose', 'ack', 'check', 'report', 'respond'])
   assert.equal(tool.parameters.additionalProperties, false)
   assert.equal(tool.parameters.required.includes('action'), true)
   assert.equal(typeof tool.execute, 'function')
@@ -470,14 +470,115 @@ test('tool registration exposes only read/propose/ack/check with schema and guid
   assert.match(tool.guidance.text, /not yet recorded/u)
   assert.match(tool.guidance.text, /enter it manually/u)
   assert.match(tool.guidance.text, /do not continue any action that awaits a necessary decision/u)
-  // The tool surface itself stays unchanged: same parameters and no new action or fields.
-  assert.deepEqual(Object.keys(tool.parameters.properties), ['action', 'baseRev', 'contentRev', 'changeId', 'impact', 'items', 'checks'])
+  assert.match(tool.guidance.text, /reported, not independently verified/u)
+  assert.deepEqual(Object.keys(tool.parameters.properties), ['action', 'baseRev', 'contentRev', 'changeId', 'impact', 'items', 'checks', 'directionRev', 'report', 'feedbackId'])
   assert.equal(tool.parameters.additionalProperties, false)
   assert.equal(Object.hasOwn(tool.parameters.properties, 'opId'), false)
   // No user-only action is accepted through the tool.
-  for (const action of ['edit', 'confirm', 'reject', 'accept', 'remove', 'undo', 'restart', 'mode', 'resend']) {
+  for (const action of ['edit', 'confirm', 'reject', 'accept', 'remove', 'undo', 'restart', 'mode', 'resend', 'feedback', 'retryFeedback']) {
     assert.equal(tool.parameters.properties.action.enum.includes(action), false)
   }
+})
+
+test('reported actions and human feedback survive projection, resend and delivery without implying success', async () => {
+  const host = createHost()
+  host.startRequest('整理合同，不要丢失签名')
+  const read = async () => JSON.parse((await host.tool({ action: 'read' })).value.message)
+  const versions = () => ({ baseRev: host.state.rev, contentRev: host.state.contentRev, directionRev: host.state.direction?.rev ?? 0 })
+  await host.tool({ action: 'propose', baseRev: host.state.rev, items: [{ kind: 'goal', text: '整理合同' }, { kind: 'criterion', text: '签字页仍在' }] })
+  const criterionId = host.state.items[1].id
+  const report = { key: 'copies', kind: 'operation', risk: 'irreversible', stage: 'partial', subject: '核对合同', summary: '清理中断', impact: '可能缺少签名页', affected: [criterionId] }
+  const original = versions()
+  const result = await host.tool({ action: 'report', ...original, report })
+  assert.equal(result.value.meta.version, 2)
+  assert.equal((await host.tool({ action: 'report', ...original, report })).ok, false)
+  assert.equal((await read()).topics[0].openImpact.summary, report.impact)
+  const feedback = { action: 'feedback', ...versions(), value: { key: 'copies', at: 1, text: '先核对原件，不做恢复' }, opId: 'steer-copies' }
+  assert.equal((await host.tool(feedback)).ok, false)
+  assert.equal((await host.command(feedback)).kind, 'success')
+  assert.equal(host.calls.injected.length, 1)
+  const queued = (await read()).feedback
+  assert.equal(queued.phase, 'queued')
+  assert.equal(queued.messageId, undefined)
+  const first = host.calls.injected[0]
+  host.emit({ type: 'turn/end', data: {} })
+  assert.equal((await read()).feedback.phase, 'queued')
+  const retry = { action: 'retryFeedback', ...versions(), opId: 'retry-copy', value: { id: queued.id }, wake: true }
+  assert.equal((await host.command(retry)).kind, 'error')
+  host.agent.inbox.nextStep = []
+  assert.equal((await host.command(retry)).kind, 'success')
+  assert.equal(host.calls.steered.length, 1)
+  host.deliver(first)
+  assert.equal((await read()).feedback.phase, 'queued')
+  const second = host.calls.steered[0]
+  host.emit({ type: 'user/message', data: { ...second, source: { ...second.source, origin: 'ai' } } })
+  assert.equal((await read()).feedback.phase, 'queued')
+  const altered = structuredClone(second)
+  altered.source.post.items[0].text = '换了要求的旧消息'
+  host.emit({ type: 'user/message', data: altered })
+  assert.equal((await read()).feedback.phase, 'queued', 'delivery must match the original business snapshot')
+  assert.equal((await host.tool({ action: 'report', ...versions(), report: { ...report, key: 'inventory', risk: 'consequential', stage: 'planned', subject: '原件清单', summary: '比对目录', impact: '只查缺项' } })).ok, true)
+  host.deliver(second)
+  assert.equal((await read()).feedback.phase, 'entered')
+  host.emit({ type: 'turn/end', data: {} })
+  assert.equal((await read()).feedback.phase, 'unanswered')
+  const response = await host.tool({ action: 'respond', ...versions(), feedbackId: queued.id, impact: '先查清单，未确认是否停止' })
+  assert.equal(response.ok, true)
+  assert.equal((await read()).feedback.phase, 'acknowledged')
+  assert.equal(host.state.direction.topics[0].stage, 'partial')
+  const next = { ...report, stage: 'planned', summary: '先核对原件', impact: '不主动恢复', feedbackId: queued.id }
+  assert.equal((await host.tool({ action: 'report', ...versions(), report: next })).ok, true)
+  const actual = await read()
+  assert.equal(actual.topics.find(t => t.key === 'copies').openImpact.summary, report.impact)
+  assert.equal(actual.feedback, null)
+  assert.equal(actual.contentRev, original.contentRev)
+  assert.equal(actual.directionRev, 5)
+  assert.equal((await host.tool({ action: 'check', ...versions(), checks: [{ criterionId, result: 'missed', evidence: '两份原件只找到一份' }] })).ok, true)
+  assert.equal((await read()).checks[0].result, 'missed')
+  const edit = { action: 'edit', baseRev: host.state.rev, opId: 'protect-originals', value: { kind: 'boundary', text: '保留所有签字原件', locked: true } }
+  assert.equal((await host.command(edit)).kind, 'success')
+  const correction = host.calls.injected.at(-1)
+  assert.equal(correction.source.version, 2)
+  host.deliver(correction)
+  const edited = await read()
+  assert.equal(edited.topics.length, 0)
+  assert.equal(edited.directionRev, actual.directionRev)
+  assert.equal(edited.checks[0].result, 'unverified')
+  assert.equal(edited.receipt.phase, 'entered')
+  assert.equal((await host.tool({ action: 'ack', baseRev: edited.rev, contentRev: edited.contentRev,
+    changeId: edited.latestChangeId, impact: '保留原件，重新核对签字页' })).ok, true)
+  assert.equal((await read()).receipt.phase, 'acknowledged')
+  assert.ok(host.state.trail.some(row => row.topic.openImpact?.summary === report.impact))
+  const replayed = host.emitted.reduce(project, init())
+  assert.deepEqual(replayed, host.state)
+  assert.equal('queuedFeedbackPost' in replayed, false)
+})
+
+test('concurrent reports and delayed feedback cannot claim a write or consume a later response', async () => {
+  const host = createHost()
+  host.startRequest('先处理交易受阻')
+  await host.command({ action: 'edit', baseRev: 1, opId: 'goal', value: '整理反馈' })
+  const base = { baseRev: host.state.rev, contentRev: host.state.contentRev }
+  const report = { key: 'rank', kind: 'choice', stage: 'planned', risk: 'consequential', subject: '排序方式', summary: '按条数排', impact: '配色排第一', affected: [] }
+  await Promise.all([report, { ...report, summary: '按人数排', impact: '搜索排第一' }].map(item => host.tool({ action: 'report', ...base, directionRev: 0, report: item })))
+  assert.equal(host.state.direction.rev, 1)
+  assert.equal(host.state.direction.topics.length, 1)
+  const feedback = { action: 'feedback', opId: 'choose', ...base, directionRev: 1, value: { key: 'rank', at: 1, text: '交易受阻第一' } }
+  let pending
+  const delayed = { ...host.agent, inject: message => { pending = message } }
+  assert.equal((await host.command(feedback, { agentOverride: delayed })).kind, 'success')
+  assert.equal(host.state.direction.feedback, undefined)
+  host.emit({ type: 'agent/inbox/spliced', data: { inserted: [pending] } })
+  const first = host.state.direction.feedback
+  assert.equal((await host.command({ ...feedback, opId: 'revise', directionRev: 2, value: { ...feedback.value, text: '先区分失败原因' } })).kind, 'success')
+  host.deliver(pending)
+  assert.equal(host.state.direction.feedback.phase, 'queued')
+  host.deliver(host.calls.injected.at(-1))
+  const respond = { action: 'respond', ...base, directionRev: 3, feedbackId: first.id, impact: '按原因整理' }
+  assert.equal((await host.tool(respond)).ok, false)
+  assert.equal((await host.tool({ ...respond, feedbackId: host.state.direction.feedback.id })).ok, true)
+  assert.equal(host.state.receipt.messageId, 'ir-goal')
+  assert.deepEqual(host.emitted.reduce(project, init()), host.state)
 })
 
 test('tool read is side-effect-free and returns effective constraints and versions without internals', async () => {

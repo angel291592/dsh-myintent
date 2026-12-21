@@ -10,6 +10,7 @@ import {
   validatePost,
   validateView,
 } from '../src/contract.js'
+import { view } from '../src/projection.js'
 
 function step(state, request, actor = 'user') {
   const result = decide(state, request, actor)
@@ -511,4 +512,468 @@ test('AI cannot silently re-add a requirement that was rejected or removed', () 
     value: { kind: 'boundary', text: '不含手机号' },
   })
   assert.equal(userAdd.state.items.some(item => item.text === '不含手机号'), true)
+})
+
+// Direction changes leave requirements alone, but can invalidate earlier evidence.
+
+function directionBase() {
+  let state = withGoal('把订单页的评价按优先级排序')
+  state = step(state, {
+    action: 'edit', opId: 'op-boundary-rank', baseRev: state.rev,
+    value: { kind: 'boundary', text: '不修改原始评价数据' },
+  }).state
+  state = step(state, {
+    action: 'edit', opId: 'op-criterion-rank', baseRev: state.rev,
+    value: { kind: 'criterion', text: '不能付款的问题排在配色之前' },
+  }).state
+  state = step(state, {
+    action: 'edit', opId: 'op-criterion-privacy', baseRev: state.rev,
+    value: { kind: 'criterion', text: '导出页不展示客户手机号' },
+  }).state
+  const rank = state.items.find(item => item.kind === 'criterion' && item.text.includes('不能付款'))
+  const privacy = state.items.find(item => item.kind === 'criterion' && item.text.includes('手机号'))
+  state = step(state, {
+    action: 'check', opId: 'call-check-baseline', baseRev: state.rev, contentRev: state.contentRev,
+    checks: [
+      { criterionId: rank.id, result: 'met', evidence: '演示记录：当前榜单先列配色' },
+      { criterionId: privacy.id, result: 'met', evidence: '演示记录：样本已脱敏' },
+    ],
+  }, 'ai').state
+  return { state, rankId: rank.id, privacyId: privacy.id }
+}
+
+function directionReport(state, opId, report = {}) {
+  return {
+    action: 'report', opId, baseRev: state.rev, contentRev: state.contentRev,
+    directionRev: state.direction?.rev ?? 0,
+    report: {
+      key: 'priority', kind: 'choice', stage: 'planned', risk: 'consequential',
+      subject: '排序方式', summary: '按反馈条数排序', impact: '配色可能排在不能付款之前',
+      alternative: '先处理不能付款的问题', affected: [],
+      ...report,
+    },
+  }
+}
+
+function checkFor(viewValue, criterionId) {
+  return viewValue.checks.find(check => check.criterionId === criterionId)
+}
+
+function activeFeedback(state) {
+  const list = state.direction?.feedback
+  if (Array.isArray(list)) return list
+  return list === undefined ? [] : [list]
+}
+
+function findFeedback(state, id) {
+  return activeFeedback(state).find(entry => entry.id === id)
+}
+
+function markFeedbackEntered(state, id) {
+  const copy = JSON.parse(JSON.stringify(state))
+  const list = Array.isArray(copy.direction.feedback) ? copy.direction.feedback : [copy.direction.feedback]
+  const entry = list.find(item => item && item.id === id)
+  assert.ok(entry, 'the active feedback entry should exist in direction.feedback')
+  entry.phase = 'entered'
+  validate(copy)
+  return copy
+}
+
+function assertNoGreenCheck(state, criterionId) {
+  const shown = view(state)
+  const check = shown.checks.find(item => item.criterionId === criterionId)
+  assert.notEqual(check?.result, 'met')
+  assert.equal(check?.evidence, undefined)
+}
+
+test('direction report changes only the affected check and directionRev; repeats are noops', () => {
+  const { state: base, rankId, privacyId } = directionBase()
+  const itemsBefore = JSON.parse(JSON.stringify(base.items))
+  const privacyBefore = base.checks.find(check => check.criterionId === privacyId)
+  const report = directionReport(base, 'call-report-1', { affected: [rankId] })
+  const result = step(base, report, 'ai')
+  const next = result.state
+  assert.equal(next.rev, base.rev)
+  assert.equal(next.contentRev, base.contentRev)
+  assert.deepEqual(next.items, itemsBefore)
+  assert.equal(next.direction.rev, 1)
+  assert.equal(next.direction.topics.length, 1)
+  const topic = next.direction.topics.find(item => item.key === 'priority')
+  assert.equal(topic.at, 1)
+  assert.equal(topic.basis, base.contentRev)
+  assert.deepEqual(topic.affected, [rankId])
+  assert.equal(topic.risk, 'consequential')
+  assert.equal(topic.summary, '按反馈条数排序')
+  assert.equal(next.checks.find(check => check.criterionId === privacyId).result, 'met')
+  validate(next)
+  validatePost(toPost(next))
+  const shown = view(next)
+  validateView(shown)
+  assert.notEqual(shown.checksBlocked, true)
+  assert.equal(checkFor(shown, rankId).result, 'unverified')
+  assert.equal(checkFor(shown, rankId).evidence, undefined)
+  assert.deepEqual(checkFor(shown, privacyId), privacyBefore)
+  // Wire data never carries internal operations or history chains.
+  const post = toPost(next)
+  const wire = JSON.stringify(post)
+  for (const key of ['operations', 'pendingCalls', 'trail']) {
+    assert.equal(key in post, false, key)
+    assert.equal(key in shown, false, key)
+    assert.equal(wire.includes(`"${key}"`), false, key)
+  }
+  assert.deepEqual(result.post, post)
+  // The same report again, even with a new opId, is a no-op and does not bump directionRev.
+  const repeat = decide(next, directionReport(next, 'call-report-1-repeat', { affected: [rankId] }), 'ai')
+  assert.equal(repeat.ok, true, repeat.reason)
+  assert.equal(repeat.noop, true)
+  assert.equal(repeat.changed, false)
+  assert.equal(repeat.rev, next.rev)
+  assert.equal(repeat.contentRev, next.contentRev)
+  if (repeat.state !== undefined) {
+    validate(repeat.state)
+    assert.equal(repeat.state.direction.rev, 1)
+  }
+  // Routine progress is never stored and cannot overwrite an existing consequential topic.
+  const routineNew = decide(base, directionReport(base, 'call-routine-new', {
+    key: 'noise', risk: 'routine', subject: '普通搜索', summary: '阅读了一份背景资料',
+    impact: '不影响交付', affected: [],
+  }), 'ai')
+  if (routineNew.ok === true) {
+    assert.equal(routineNew.noop, true)
+    assert.equal(routineNew.changed, false)
+    assert.equal('state' in routineNew, false)
+  } else {
+    assert.equal(routineNew.ok, false)
+  }
+  const routineOverwrite = decide(next, directionReport(next, 'call-routine-overwrite', {
+    summary: '阅读背景资料', impact: '没有影响', risk: 'routine', affected: [rankId],
+  }), 'ai')
+  assert.equal(routineOverwrite.ok === false || (routineOverwrite.noop === true && routineOverwrite.changed === false), true)
+  if (routineOverwrite.state !== undefined) assert.equal(routineOverwrite.state.direction.rev, 1)
+  // Replacing the same key archives the old snapshot in trail, never in post.
+  const replaced = step(next, directionReport(next, 'call-report-replace', {
+    summary: '先按反馈人数排序', impact: '少数人集中反馈的问题可能被压低', affected: [rankId],
+  }), 'ai')
+  assert.equal(replaced.state.direction.rev, 2)
+  assert.equal(replaced.state.direction.topics.filter(item => item.key === 'priority').length, 1)
+  assert.equal(replaced.state.direction.topics.find(item => item.key === 'priority').summary, '先按反馈人数排序')
+  assert.ok(Array.isArray(replaced.state.trail) && replaced.state.trail.length >= 1)
+  validate(replaced.state)
+  validatePost(toPost(replaced.state))
+  assert.equal('trail' in toPost(replaced.state), false)
+  assert.equal(JSON.stringify(toPost(replaced.state)).includes('"trail"'), false)
+  assert.equal(view(replaced.state).trail, undefined)
+})
+
+test('unknown affected blocks overall checks, keeps internal details, and clarifies on a new report', () => {
+  const { state: base, rankId, privacyId } = directionBase()
+  const unknown = step(base, directionReport(base, 'call-report-unknown', {
+    summary: '按反馈条数排序', impact: '可能影响排序与导出范围，影响范围待核实', affected: 'unknown',
+  }), 'ai')
+  let state = unknown.state
+  assert.equal(state.direction.rev, 1)
+  assert.equal(state.direction.topics.find(item => item.key === 'priority').affected, 'unknown')
+  assert.equal(state.checks.find(check => check.criterionId === rankId).result, 'met')
+  assert.equal(state.checks.find(check => check.criterionId === privacyId).result, 'met')
+  let shown = view(state)
+  validateView(shown)
+  assert.equal(shown.checksBlocked, true)
+  for (const check of shown.checks) {
+    assert.equal(check.result, 'unverified')
+    assert.equal(check.evidence, undefined)
+  }
+  const attempted = decide(state, {
+    action: 'check', opId: 'call-check-while-unknown', baseRev: state.rev, contentRev: state.contentRev,
+    directionRev: state.direction.rev,
+    checks: [{ criterionId: rankId, result: 'met', evidence: '演示记录：已重排' }],
+  }, 'ai')
+  if (attempted.ok === true) {
+    assertNoGreenCheck(attempted.state, rankId)
+    assert.equal(view(attempted.state).checksBlocked, true)
+    state = attempted.state
+  } else {
+    assert.equal(attempted.ok, false)
+  }
+  const clarified = step(state, directionReport(state, 'call-report-clarified', {
+    summary: '按反馈人数排序', impact: '少数人集中反馈的问题可能排在付款失败之前', affected: [rankId],
+  }), 'ai')
+  state = clarified.state
+  assert.equal(state.direction.rev, 2)
+  shown = view(state)
+  assert.notEqual(shown.checksBlocked, true)
+  assert.equal(checkFor(shown, rankId).result, 'unverified')
+  assert.equal(checkFor(shown, rankId).evidence, undefined)
+  assert.equal(checkFor(shown, privacyId).result, 'met')
+  assert.equal(checkFor(shown, privacyId).evidence, '演示记录：样本已脱敏')
+  const checked = decide(state, {
+    action: 'check', opId: 'call-check-clarified', baseRev: state.rev, contentRev: state.contentRev,
+    directionRev: state.direction.rev,
+    checks: [{ criterionId: rankId, result: 'met', evidence: '演示记录：重排后对照两项反馈' }],
+  }, 'ai')
+  assert.equal(checked.ok, true, checked.reason)
+  assert.equal(checkFor(view(checked.state), rankId).result, 'met')
+  // A later known -> unknown change invalidates the related check again and hides old reasons.
+  const backToUnknown = step(checked.state, directionReport(checked.state, 'call-report-unknown-2', {
+    summary: '改成按反馈条数排序', impact: '可能改变排序与导出范围，影响范围待核实', affected: 'unknown',
+  }), 'ai')
+  shown = view(backToUnknown.state)
+  assert.equal(shown.checksBlocked, true)
+  assert.equal(checkFor(shown, rankId).result, 'unverified')
+  assert.equal(checkFor(shown, rankId).evidence, undefined)
+  validate(backToUnknown.state)
+})
+
+test('feedback is user-only, blocks only related checks, and respond needs delivered current feedback', () => {
+  const { state: base, rankId, privacyId } = directionBase()
+  const reported = step(base, directionReport(base, 'call-report-feedback', { affected: [rankId] }), 'ai').state
+  const topic = reported.direction.topics.find(item => item.key === 'priority')
+  const feedbackRequest = {
+    action: 'feedback', opId: 'op-fb-1', baseRev: reported.rev, contentRev: reported.contentRev,
+    directionRev: reported.direction.rev, value: { key: 'priority', at: topic.at, text: '先处理不能付款的问题' },
+  }
+  const byAi = decide(reported, feedbackRequest, 'ai')
+  assert.equal(byAi.ok, false)
+  assert.equal(byAi.code, 'FORBIDDEN')
+  for (const [field, value] of [['baseRev', reported.rev - 1], ['contentRev', reported.contentRev - 1], ['directionRev', 0]]) {
+    const stale = decide(reported, { ...feedbackRequest, opId: `op-fb-stale-${field}`, [field]: value }, 'user')
+    assert.equal(stale.ok, false, field)
+  }
+  const feedback = step(reported, feedbackRequest)
+  let state = feedback.state
+  assert.equal(state.rev, reported.rev)
+  assert.equal(state.contentRev, reported.contentRev)
+  assert.deepEqual(state.items, reported.items)
+  assert.equal(state.direction.rev, 2)
+  const entry = findFeedback(state, changeIdFor('op-fb-1'))
+  assert.ok(entry, 'feedback id should be derived from the operation id')
+  assert.equal(entry.key, 'priority')
+  assert.equal(entry.at, topic.at)
+  assert.equal(entry.basis, topic.basis)
+  assert.equal(entry.text, '先处理不能付款的问题')
+  assert.equal(entry.messageId, messageIdFor('op-fb-1'))
+  assert.equal(entry.phase, 'queued')
+  validate(state)
+  validatePost(toPost(state))
+  let shown = view(state)
+  assert.notEqual(checkFor(shown, rankId).result, 'met')
+  assert.equal(checkFor(shown, privacyId).result, 'met')
+  const attemptedCheck = decide(state, {
+    action: 'check', opId: 'call-check-unanswered', baseRev: state.rev, contentRev: state.contentRev,
+    directionRev: state.direction.rev,
+    checks: [{ criterionId: rankId, result: 'met', evidence: '演示记录：已重排' }],
+  }, 'ai')
+  if (attemptedCheck.ok === true) {
+    assertNoGreenCheck(attemptedCheck.state, rankId)
+    assert.equal(checkFor(view(attemptedCheck.state), privacyId).result, 'met')
+    state = attemptedCheck.state
+  } else {
+    assert.equal(attemptedCheck.ok, false)
+  }
+  const impact = '不再按条数排序，改为先处理不能付款的问题；其他在途工作可能仍按原方式继续'
+  const respondRequest = {
+    action: 'respond', opId: 'call-respond-1', baseRev: state.rev, contentRev: state.contentRev,
+    directionRev: state.direction.rev, feedbackId: entry.id, impact,
+  }
+  assert.equal(decide(state, respondRequest, 'user').code, 'FORBIDDEN')
+  const tooEarly = decide(state, respondRequest, 'ai')
+  assert.equal(tooEarly.ok, false)
+  assert.equal(tooEarly.code, 'NOT_ENTERED')
+  const delivered = markFeedbackEntered(state, entry.id)
+  const staleDirection = decide(delivered, { ...respondRequest, opId: 'call-respond-stale', directionRev: delivered.direction.rev - 1 }, 'ai')
+  assert.equal(staleDirection.ok, false)
+  const lateId = decide(delivered, { ...respondRequest, opId: 'call-respond-late', feedbackId: changeIdFor('op-fb-other') }, 'ai')
+  assert.equal(lateId.ok, false)
+  const responded = step(delivered, { ...respondRequest, baseRev: delivered.rev, contentRev: delivered.contentRev, directionRev: delivered.direction.rev }, 'ai')
+  assert.equal(responded.state.rev, delivered.rev)
+  assert.equal(responded.state.contentRev, delivered.contentRev)
+  assert.deepEqual(responded.state.items, delivered.items)
+  assert.equal(responded.state.direction.rev, delivered.direction.rev + 1)
+  validate(responded.state)
+  validatePost(toPost(responded.state))
+  // The first response is final for this feedback record, even with fresh versions.
+  const again = decide(responded.state, {
+    ...respondRequest, opId: 'call-respond-again', baseRev: responded.state.rev,
+    contentRev: responded.state.contentRev, directionRev: responded.state.direction.rev,
+  }, 'ai')
+  assert.equal(again.ok, false)
+  // After answering, a fresh check with the current directionRev may record evidence.
+  const noEvidence = decide(responded.state, {
+    action: 'check', opId: 'call-check-no-evidence', baseRev: responded.state.rev, contentRev: responded.state.contentRev,
+    directionRev: responded.state.direction.rev,
+    checks: [{ criterionId: rankId, result: 'met' }],
+  }, 'ai')
+  assert.equal(noEvidence.ok, true, noEvidence.reason)
+  assert.equal(noEvidence.noop, true, 'the affected check was already unverified')
+  assertNoGreenCheck(responded.state, rankId)
+  const staleCheck = decide(responded.state, {
+    action: 'check', opId: 'call-check-old-direction', baseRev: responded.state.rev, contentRev: responded.state.contentRev,
+    directionRev: responded.state.direction.rev - 1,
+    checks: [{ criterionId: rankId, result: 'met', evidence: '演示记录：已重排' }],
+  }, 'ai')
+  assert.equal(staleCheck.ok, false)
+  const missingDirectionRev = decide(responded.state, {
+    action: 'check', opId: 'call-check-no-direction-rev', baseRev: responded.state.rev, contentRev: responded.state.contentRev,
+    checks: [{ criterionId: rankId, result: 'met', evidence: '演示记录：已重排' }],
+  }, 'ai')
+  assert.equal(missingDirectionRev.ok, false)
+  const checked = step(responded.state, {
+    action: 'check', opId: 'call-check-answered', baseRev: responded.state.rev, contentRev: responded.state.contentRev,
+    directionRev: responded.state.direction.rev,
+    checks: [{ criterionId: rankId, result: 'met', evidence: '演示记录：重排后对照两项反馈' }],
+  }, 'ai')
+  shown = view(checked.state)
+  assert.equal(checkFor(shown, rankId).result, 'met')
+  assert.equal(checkFor(shown, rankId).evidence, '演示记录：重排后对照两项反馈')
+  // Only a user can retry; live queue membership is tested at the command boundary.
+  const retry = {
+    action: 'retryFeedback', opId: 'op-retry-queued', baseRev: reported.rev, contentRev: reported.contentRev,
+    directionRev: 2, value: { id: changeIdFor('op-fb-1') },
+  }
+  assert.equal(decide(reported, retry, 'ai').code, 'FORBIDDEN')
+  assert.equal(decide(reported, retry, 'user').ok, false, 'cannot resend before the feedback was recorded')
+  const acceptedRetry = step(feedback.state, retry)
+  assert.deepEqual(acceptedRetry.state.direction.feedback, { ...entry, messageId: messageIdFor(retry.opId) })
+  assert.equal(acceptedRetry.state.direction.rev, feedback.state.direction.rev)
+  const unknownRetry = decide(checked.state, {
+    ...retry, opId: 'op-retry-unknown', baseRev: checked.state.rev, contentRev: checked.state.contentRev,
+    directionRev: checked.state.direction.rev, value: { id: changeIdFor('op-fb-missing') },
+  }, 'user')
+  assert.equal(unknownRetry.ok, false)
+})
+
+test('report rejects stale baselines, invalid/blank/unknown inputs and deleted targets; roles stay closed', () => {
+  const { state: base, rankId } = directionBase()
+  const reported = step(base, directionReport(base, 'call-report-guard', { affected: [rankId] }), 'ai').state
+  for (const [field, value] of [['baseRev', reported.rev - 1], ['contentRev', reported.contentRev - 1], ['directionRev', 0]]) {
+    const request = directionReport(reported, `call-stale-${field}-2`, {
+      summary: '按反馈人数排序', impact: '少数人集中反馈的问题可能被压低', affected: [rankId],
+    })
+    request[field] = value
+    const result = decide(reported, request, 'ai')
+    assert.equal(result.ok, false, field)
+    assert.equal(result.state, undefined)
+  }
+  const invalid = [
+    { ...directionReport(reported, 'call-bad-extra-top', { affected: [rankId] }), items: [] },
+    { ...directionReport(reported, 'call-bad-extra-report', { affected: [rankId], locked: true }) },
+    { ...directionReport(reported, 'call-bad-blank', { summary: '   ', affected: [rankId] }) },
+    { ...directionReport(reported, 'call-bad-missing-impact', { impact: undefined, affected: [rankId] }) },
+    { ...directionReport(reported, 'call-bad-key', { key: '__proto__', affected: [rankId] }) },
+    { ...directionReport(reported, 'call-bad-affected', { affected: ['itm-missing'] }) },
+    { ...directionReport(reported, 'call-bad-empty-op', { kind: 'operation', stage: 'reported', risk: 'irreversible', affected: [] }) },
+  ]
+  for (const request of invalid) {
+    const result = decide(JSON.parse(JSON.stringify(reported)), request, 'ai')
+    assert.equal(result.ok, false, request.opId)
+  }
+  // Duplicate affected ids are normalized to one current criterion; duplicate topics are rejected by validation.
+  const deduped = step(base, directionReport(base, 'call-report-dedupe', { affected: [rankId, rankId] }), 'ai').state
+  assert.deepEqual(deduped.direction.topics[0].affected, [rankId])
+  const duplicateTopics = JSON.parse(JSON.stringify(deduped))
+  duplicateTopics.direction.topics.push(JSON.parse(JSON.stringify(duplicateTopics.direction.topics[0])))
+  assert.throws(() => validate(duplicateTopics))
+  const badRev = JSON.parse(JSON.stringify(deduped))
+  badRev.direction.rev = -1
+  assert.throws(() => validate(badRev))
+  // User commands cannot report on behalf of the AI; AI cannot confirm requirements through report.
+  const userReport = decide(base, directionReport(base, 'op-user-report', { affected: [rankId] }), 'user')
+  assert.equal(userReport.ok, false)
+  assert.equal(userReport.code, 'FORBIDDEN')
+  const aiConfirmed = decide(base, {
+    ...directionReport(base, 'call-report-confirm', { affected: [rankId] }),
+    report: directionReport(base, 'x', { affected: [rankId] }).report,
+    items: [{ kind: 'criterion', text: '新增要求', source: 'confirmed' }],
+  }, 'ai')
+  assert.equal(aiConfirmed.ok, false)
+  assert.equal(aiConfirmed.code, 'INVALID_REQUEST')
+  for (const action of ['edit', 'confirm', 'reject', 'accept', 'remove', 'undo', 'restart', 'mode', 'resend', 'feedback', 'retryFeedback']) {
+    const result = decide(reported, { action, opId: `call-${action}`, baseRev: reported.rev, contentRev: reported.contentRev, directionRev: reported.direction.rev }, 'ai')
+    assert.equal(result.ok, false, action)
+    assert.equal(result.code, 'FORBIDDEN', action)
+  }
+  for (const action of ['report', 'respond', 'propose', 'ack', 'check']) {
+    const result = decide(reported, { action, opId: `op-${action}`, baseRev: reported.rev, contentRev: reported.contentRev, directionRev: reported.direction.rev }, 'user')
+    assert.equal(result.ok, false, action)
+    assert.equal(result.code, 'FORBIDDEN', action)
+  }
+  // A report cannot reference a criterion that was removed afterwards, nor run without a goal.
+  const removed = step(reported, { action: 'remove', opId: 'op-remove-rank', baseRev: reported.rev, itemId: rankId }).state
+  const afterRemove = decide(removed, directionReport(removed, 'call-report-after-remove', {
+    summary: '按反馈人数排序', impact: '影响已删除的排序项', affected: [rankId],
+  }), 'ai')
+  assert.equal(afterRemove.ok, false)
+  const cleared = step(reported, { action: 'restart', opId: 'op-restart-clear', baseRev: reported.rev }).state
+  const noGoal = decide(cleared, directionReport(cleared, 'call-report-no-goal', { affected: 'unknown' }), 'ai')
+  assert.equal(noGoal.ok, false)
+})
+
+test('restart and undo freeze direction without reviving receipts or old feedback; no report means no direction fields', () => {
+  const plain = step(withGoal('仅交付方案'), { action: 'restart', opId: 'op-restart-plain', baseRev: 1, value: '新方案' }).state
+  assert.equal(Object.hasOwn(plain, 'direction'), false)
+  assert.equal(Object.hasOwn(plain, 'trail'), false)
+  const { state: base, rankId } = directionBase()
+  const reported = step(base, directionReport(base, 'call-report-freeze', { affected: [rankId] }), 'ai').state
+  const topic = reported.direction.topics[0]
+  const withFeedback = step(reported, {
+    action: 'feedback', opId: 'op-fb-freeze', baseRev: reported.rev, contentRev: reported.contentRev,
+    directionRev: reported.direction.rev, value: { key: 'priority', at: topic.at, text: '先处理不能付款的问题' },
+  }).state
+  const feedbackId = findFeedback(withFeedback, changeIdFor('op-fb-freeze')).id
+  const oldDirectionRev = withFeedback.direction.rev
+  const restarted = step(withFeedback, {
+    action: 'restart', opId: 'op-restart-direction', baseRev: withFeedback.rev, value: '重新整理导出页的脱敏规则',
+  }).state
+  assert.equal(restarted.rev, withFeedback.rev + 1)
+  assert.equal(restarted.contentRev, withFeedback.contentRev + 1)
+  assert.equal(restarted.items.length, 1)
+  assert.equal(restarted.items[0].text, '重新整理导出页的脱敏规则')
+  assert.equal(restarted.receipt.changeId, changeIdFor('op-restart-direction'))
+  assert.equal(restarted.receipt.messageId, messageIdFor('op-restart-direction'))
+  assert.ok(restarted.direction.rev >= oldDirectionRev)
+  assert.equal(activeFeedback(restarted).length, 0)
+  assert.ok(Array.isArray(restarted.trail) && restarted.trail.length >= 1)
+  validate(restarted)
+  validatePost(toPost(restarted))
+  validateView(view(restarted))
+  const lateRespond = decide(restarted, {
+    action: 'respond', opId: 'call-respond-after-restart', baseRev: restarted.rev, contentRev: restarted.contentRev,
+    directionRev: restarted.direction.rev, feedbackId, impact: '不再按旧方式处理',
+  }, 'ai')
+  assert.equal(lateRespond.ok, false)
+  const rebuilt = step(restarted, directionReport(restarted, 'call-report-rebuilt', {
+    summary: '按脱敏规则逐项核对', impact: '可能扩大导出范围', affected: [], key: 'privacy',
+  }), 'ai').state
+  assert.equal(rebuilt.direction.rev, restarted.direction.rev + 1)
+  const rebuiltTopic = rebuilt.direction.topics.find(item => item.key === 'privacy')
+  assert.equal(rebuiltTopic.basis, restarted.contentRev)
+  assert.equal(rebuiltTopic.at, rebuilt.direction.rev)
+  validate(rebuilt)
+  // Undo creates a new content version and receipt; old feedback cannot be answered against it.
+  const boundaryId = base.items.find(item => item.kind === 'boundary').id
+  let changed = step(base, {
+    action: 'edit', opId: 'op-edit-boundary-2', baseRev: base.rev, itemId: boundaryId, value: { text: '不修改原始评价，也不删除任何评价' },
+  }).state
+  changed = step(changed, directionReport(changed, 'call-report-undo', { affected: [rankId] }), 'ai').state
+  const undoTopic = changed.direction.topics[0]
+  changed = step(changed, {
+    action: 'feedback', opId: 'op-fb-undo', baseRev: changed.rev, contentRev: changed.contentRev,
+    directionRev: changed.direction.rev, value: { key: 'priority', at: undoTopic.at, text: '先处理不能付款的问题' },
+  }).state
+  const undoFeedbackId = findFeedback(changed, changeIdFor('op-fb-undo')).id
+  const undoDirectionRev = changed.direction.rev
+  const undone = step(changed, { action: 'undo', opId: 'op-undo-direction', baseRev: changed.rev, itemId: boundaryId }).state
+  assert.equal(undone.items.find(item => item.id === boundaryId).text, '不修改原始评价数据')
+  assert.equal(undone.rev, changed.rev + 1)
+  assert.equal(undone.contentRev, changed.contentRev + 1)
+  assert.equal(undone.receipt.changeId, changeIdFor('op-undo-direction'))
+  assert.notEqual(undone.receipt.changeId, changed.receipt.changeId)
+  assert.ok(undone.direction.rev >= undoDirectionRev)
+  assert.equal(activeFeedback(undone).length, 0)
+  validate(undone)
+  validatePost(toPost(undone))
+  validateView(view(undone))
+  assert.equal(decide(undone, {
+    action: 'respond', opId: 'call-respond-after-undo', baseRev: undone.rev, contentRev: undone.contentRev,
+    directionRev: undone.direction.rev, feedbackId: undoFeedbackId, impact: '不再按旧方式排序',
+  }, 'ai').ok, false)
 })

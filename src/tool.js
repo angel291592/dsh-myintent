@@ -2,7 +2,7 @@
  * Model-facing `intent_alignment` tool.
  *
  * The tool shares `decide()` with the human command path. It only exposes
- * read/propose/ack/check; user-only actions (edit, confirm, reject, remove,
+ * read/propose/ack/check/report/respond; user-only actions (edit, confirm, reject, remove,
  * undo, restart, mode) are intentionally absent from its schema and switch.
  */
 
@@ -10,6 +10,7 @@ import {
   HOST_ERROR_TEXT,
   STATE_VERSION,
   decide,
+  effectiveChecks,
 } from './contract.js'
 import {
   authorizeAgent,
@@ -26,8 +27,8 @@ const PARAMETERS = {
   properties: {
     action: {
       type: 'string',
-      enum: ['read', 'propose', 'ack', 'check'],
-      description: 'read current state; propose new or patched understanding; ack a user correction; check acceptance criteria.',
+      enum: ['read', 'propose', 'ack', 'check', 'report', 'respond'],
+      description: 'Read current state, propose requirements, ack user edits, report a key decision or action, respond to feedback, or check criteria.',
     },
     baseRev: {
       type: 'integer',
@@ -35,7 +36,7 @@ const PARAMETERS = {
     },
     contentRev: {
       type: 'integer',
-      description: 'Current contentRev from read. Required for ack and check.',
+      description: 'Current contentRev from read. Required for ack, report, respond and check.',
     },
     changeId: {
       type: 'string',
@@ -55,6 +56,24 @@ const PARAMETERS = {
       description: 'For check: criterion results with evidence.',
       items: { type: 'object', additionalProperties: true },
     },
+    directionRev: { type: 'integer', description: 'From read. Required for report, respond and checks after the first report.' },
+    report: {
+      type: 'object', additionalProperties: false,
+      required: ['key', 'kind', 'stage', 'risk', 'subject', 'summary', 'impact', 'affected'],
+      properties: {
+        key: { type: 'string', description: 'Reuse the same short stable topic id. No spaces.' },
+        kind: { type: 'string', enum: ['choice', 'operation', 'gap'] },
+        stage: { type: 'string', enum: ['planned', 'reported', 'partial', 'failed', 'unknown', 'withdrawn'] },
+        risk: { type: 'string', enum: ['routine', 'consequential', 'irreversible'] },
+        subject: { type: 'string', description: 'Short user-facing subject, e.g. 排序方式.' },
+        summary: { type: 'string', description: 'One key choice or operation, not a log.' },
+        impact: { type: 'string', description: 'Concrete consequence, possible loss or verification gap.' },
+        affected: { oneOf: [{ type: 'array', items: { type: 'string' } }, { type: 'string', enum: ['unknown'] }], description: 'Affected criterion ids or unknown. Empty only for an unrelated choice.' },
+        why: { type: 'string' }, alternative: { type: 'string' }, evidence: { type: 'string' },
+        feedbackId: { type: 'string', description: 'Include only for the first follow-up on answered feedback.' },
+      },
+    },
+    feedbackId: { type: 'string', description: 'For respond: id of the delivered feedback, together with impact.' },
   },
 }
 
@@ -82,6 +101,9 @@ const GUIDANCE = [
   'If the task still has ambiguity that would change its direction, ask one key question as before and do not guess or create a goal; once the same turn clarifies enough, draft it then. Do not start a draft for greetings, pure explanations, rounds with no change, or background or teammate messages, and never fill a placeholder goal from small talk or missing attachments.',
   'If read shows a goal already exists (including a user-written goal, an old session or an inherited session), skip first creation; when the task changes, follow the existing proposal rules. The first draft must include an explicit goal item and omit its source field so it is recorded as ai-authored, unlocked and unconfirmed. After propose succeeds, call read again only to verify that it took effect; do not claim it is recorded based on the tool confirmation wording alone. For check, send checks as objects with criterionId (the current criterion item id from read), result ("met", "missed", or "unverified"), and concrete evidence for met or missed; do not invent other field names such as criterion, itemId, or status. On a version conflict, re-read at most once, and retry propose at most once only if that re-read shows no goal and the task is still the same clear one; if a concurrent write has created a goal, stop first creation immediately. If the draft is still not shown after any other failure or after a re-read, do not automatically wake the model or inject a new turn, and do not alter existing data; tell the user plainly that the intent is not yet recorded and that they can enter it manually. If nothing else blocks the work you may continue the task, but do not continue any action that awaits a necessary decision.',
   'When scope, boundaries or assumptions change, propose the difference. When the user corrects intent, read it and acknowledge that correction before proposing a new understanding; state in impact what stops, what stays and how existing work is affected. A user edit to one item changes only that item: treat every other current item as still in force exactly as written. Do not rewrite, tighten, reframe, or reformat any other item—including AI-draft boundaries or criteria—when acknowledging or applying the user\'s edit. If you think another item should change, leave it untouched, do not call propose on it, and mention the suggestion in your reply for the user to decide. Other work may still follow the old requirement, so verify through the existing collaboration channel instead of claiming it stopped. Before delivering, check each criterion with evidence.',
+  'Keep requirements separate from how you work. At the first consequential assumption, a change of approach, a significant action or result, a milestone or delivery, consider what the user might choose differently or lose. Only report material changes; skip routine activity. Read first and verify after writing. For report, respond and check, use the latest baseRev, contentRev and directionRev from read. Reuse topic keys. Write short plain statements in the user’s language, not private reasoning, raw logs, commands, paths, secrets or personal details. Label predictions and examples. Compare the current outcome with an alternative if known.',
+  'Before possible loss, disclosure, spending or crossing a boundary, report the plan and consequence. Pause that action for the actual decision and required approvals even when recording fails. Report partial or unknown outcomes honestly. Claims are AI-reported, not independently verified. A success message does not demonstrate saved data: check by reading it back or report the gap and mark unverified.',
+  'For current delivered feedback use respond with feedbackId and impact, not ack. Explain what stops, what stays and what still needs verification. Ask one focused question if ambiguous. Check other work before claiming it stopped. Report the revised approach with report.feedbackId and verify the result separately; a response is not execution. Feedback is not approval and never changes requirements by itself. If a new operation affects the user while a response is pending, report it as a separate operation now, not as a change to the pending topic.',
   'Questioning modes: deep — check existing conventions, then ask one next impactful user-owned question at a time (scope, acceptance example) and challenge contradictions; balance — keep existing formats, ask only the key user-owned question with a recommendation, and never ask about file libraries or function names; low — follow conventions for reversible details and mark assumptions as AI tentative, but still confirm before a scope or data-disclosure change or an irreversible act, never defaulting to full data or permission.',
   'In every mode, do not repeat confirmed answers, act when enough is known, and pause only the affected action while a key question is unanswered. Confirming or editing items in the dsh-myintent pane is not host tool approval and does not answer an existing question card. A mode change never changes confirmed needs, grants permission, restarts work or wakes an idle session.',
   'Skip intent_alignment for greetings, explanations, and rounds with no change. Never present a guess or an AI check as a user decision, and never use it to confirm, reject, edit, remove, undo, restart, or switch modes.',
@@ -119,8 +141,13 @@ function normalizeToolArgs(args) {
     return args
   }
   if (action === 'check') {
-    assertOnly(args, ['action', 'baseRev', 'contentRev', 'checks'], ['action', 'baseRev', 'contentRev', 'checks'])
+    assertOnly(args, ['action', 'baseRev', 'contentRev', 'checks', 'directionRev'], ['action', 'baseRev', 'contentRev', 'checks'])
     if (!Array.isArray(args.checks)) throw new Error(HOST_ERROR_TEXT.input)
+    return args
+  }
+  if (action === 'report' || action === 'respond') {
+    const fields = ['action', 'baseRev', 'contentRev', 'directionRev', ...(action === 'report' ? ['report'] : ['feedbackId', 'impact'])]
+    assertOnly(args, fields, fields)
     return args
   }
   throw new Error(HOST_ERROR_TEXT.input)
@@ -141,6 +168,7 @@ function readStateForTool(ctx, projectionHandle, exec) {
 }
 
 function readPayload(state) {
+  const feedback = state.direction?.feedback
   const currentReceipt = state.receipt !== undefined && state.receipt.revision === state.contentRev
     ? state.receipt
     : undefined
@@ -158,7 +186,15 @@ function readPayload(state) {
     },
     items: state.items,
     proposals: state.proposals,
-    checks: state.checks,
+    ...effectiveChecks(state),
+    directionRev: state.direction?.rev ?? 0,
+    topics: state.direction?.topics ?? [],
+    feedback: !feedback ? null : {
+      id: feedback.id, key: feedback.key, at: feedback.at, basis: feedback.basis,
+      text: feedback.text, phase: feedback.phase, ...(feedback.impact ? { impact: feedback.impact } : {}),
+    },
+    ...(state.incompatible ? { incompatible: true } : {}),
+    ...(state.inheritedThrough === undefined ? {} : { inheritedThrough: state.inheritedThrough }),
   }
 }
 
@@ -171,6 +207,9 @@ function summaryMessage(action, noop) {
       return 'Submitted acknowledgment; use intent_alignment read to verify the resulting state.'
     case 'check':
       return 'Submitted checks; use intent_alignment read to verify the resulting state.'
+    case 'report':
+    case 'respond':
+      return 'Submitted. Read back the latest approach and feedback. This does not authorize or execute work.'
     default:
       return 'Submitted.'
   }
@@ -194,8 +233,8 @@ async function executeTool(ctx, projectionHandle, args, exec) {
     if (result.noop || result.changed !== true) return { message: summaryMessage(clean.action, true) }
     const marker = {
       type: 'intent-router/post',
-      version: 1,
-      stateVersion: STATE_VERSION,
+      version: result.post.direction ? 2 : 1,
+      stateVersion: result.post.direction ? STATE_VERSION : 1,
       callId: exec.callId,
       action: clean.action,
       baseRev: clean.baseRev,
@@ -218,7 +257,7 @@ export function registerAlignment(ctx, projectionHandle) {
   const tools = ctx.tools ?? ctx.get('tools')
   const definition = {
     name: TOOL_NAME,
-    description: 'Record or correct the understood intent of this session and its acceptance checks. Use action read for current goal, boundaries, proposals, latest correction and versions; propose before acting on a possibly wrong assumption; ack the latest user correction with changeId, contentRev and impact; check acceptance criteria with evidence. User-only edits, confirmation, rejection, removal, undo, restart and mode switches are not available here.',
+    description: 'Read the current intent and versions; propose requirements, ack a user correction, report consequential choices or operations and their impact, respond to delivered feedback, and check acceptance criteria with evidence. User-only edits, confirmation, rejection, removal, undo, restart and mode switches are not available here.',
     parameters: PARAMETERS,
     output: OUTPUT,
     guidance: {

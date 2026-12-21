@@ -7,16 +7,16 @@
  */
 
 export const PROJECTION_KEY = 'intentRouter';
-export const STATE_VERSION = 1;
+export const STATE_VERSION = 2;
 
 export const MODES = Object.freeze(['deep', 'balance', 'low'])
 export const ITEM_KINDS = Object.freeze(['goal', 'outcome', 'boundary', 'criterion', 'question'])
 export const ITEM_SOURCES = Object.freeze(['user', 'confirmed', 'verified', 'ai'])
 export const RECEIPT_PHASES = Object.freeze(['queued', 'entered', 'acknowledged', 'unanswered', 'undelivered'])
 export const HUMAN_ACTIONS = Object.freeze([
-  'edit', 'confirm', 'reject', 'accept', 'remove', 'undo', 'restart', 'mode', 'resend',
+  'edit', 'confirm', 'reject', 'accept', 'remove', 'undo', 'restart', 'mode', 'resend', 'feedback', 'retryFeedback',
 ])
-export const AI_ACTIONS = Object.freeze(['propose', 'ack', 'check'])
+export const AI_ACTIONS = Object.freeze(['propose', 'ack', 'check', 'report', 'respond'])
 export const ALL_ACTIONS = Object.freeze([...HUMAN_ACTIONS, ...AI_ACTIONS])
 
 export const DEFAULT_WHY = 'proposed-change'
@@ -305,12 +305,116 @@ function validatePendingCall(call, path) {
   assertString(call.fingerprint, `${path}.fingerprint`, { max: MAX_TEXT })
 }
 
+// Direction records are reports, not instructions, approvals or proof of execution.
+const REPORT_FIELDS = ['key', 'kind', 'stage', 'risk', 'subject', 'summary', 'impact', 'affected']
+const REPORT_OPTIONAL = ['why', 'alternative', 'evidence']
+const DIRECTION_ACTIONS = ['feedback', 'retryFeedback', 'report', 'respond']
+const TRAIL_REASONS = ['replace', 'content', 'restart', 'fork']
+
+function brief(value) {
+  const text = assertString(value, 'summary')
+  if (/[\u0000-\u001f\u007f]|```|(?:^|\s)(?:[a-z]:[\\/]|\\\\|\/(?:home|root|users|var|etc|tmp)\/)|\b(?:bearer\s+\S+|(?:api[_-]?key|password|token|secret)\s*[:=]\s*\S+)|-----BEGIN .*PRIVATE KEY/i.test(text)) {
+    fail('Use a short description without logs or sensitive details')
+  }
+  return text.trim().replace(/\s+/gu, ' ')
+}
+
+function topicKey(value) {
+  const key = assertId(value, 'topic key')
+  if (Object.hasOwn(Object.prototype, key) || key === 'prototype' || !/^[\p{L}\p{N}_.-]+$/u.test(key)) fail('Invalid topic key')
+  return key
+}
+
+function validateTopic(topic, current) {
+  assertPlainObject(topic, 'topic')
+  const required = [...REPORT_FIELDS, 'at', 'basis']
+  assertKeys(topic, [...required, ...REPORT_OPTIONAL, 'openImpact'], required, 'topic')
+  topicKey(topic.key)
+  if (!['choice', 'operation', 'gap'].includes(topic.kind)
+    || !['planned', 'reported', 'partial', 'failed', 'unknown', 'withdrawn'].includes(topic.stage)
+    || !['consequential', 'irreversible'].includes(topic.risk)) fail('Invalid report classification')
+  for (const field of ['subject', 'summary', 'impact', ...REPORT_OPTIONAL]) {
+    if (topic[field] !== undefined) brief(topic[field])
+  }
+  if (assertNonNegativeInteger(topic.at, 'topic.at') === 0) fail('Invalid topic version')
+  assertNonNegativeInteger(topic.basis, 'topic.basis')
+  if (topic.affected !== 'unknown') {
+    if (!Array.isArray(topic.affected) || (topic.kind !== 'choice' && !topic.affected.length)
+      || new Set(topic.affected).size !== topic.affected.length) fail('Invalid affected criteria')
+    for (const id of topic.affected) {
+      assertId(id, 'criterion id')
+      if (current && !current.has(id)) fail('Missing affected criterion')
+    }
+  }
+  if (topic.openImpact !== undefined) {
+    const risk = assertPlainObject(topic.openImpact, 'openImpact')
+    assertKeys(risk, ['at', 'summary'], ['at', 'summary'], 'openImpact')
+    if (!assertNonNegativeInteger(risk.at, 'impact.at') || risk.at > topic.at) fail('Invalid impact version')
+    brief(risk.summary)
+  }
+}
+
+function validateFeedback(value) {
+  const fields = ['id', 'key', 'at', 'basis', 'text', 'messageId', 'phase']
+  assertPlainObject(value, 'feedback')
+  assertKeys(value, [...fields, 'impact'], fields, 'feedback')
+  topicKey(value.key)
+  assertId(value.id, 'feedback.id')
+  assertId(value.messageId, 'feedback.messageId')
+  assertNonNegativeInteger(value.at, 'feedback.at')
+  assertNonNegativeInteger(value.basis, 'feedback.basis')
+  brief(value.text)
+  if (!['queued', 'entered', 'unanswered', 'acknowledged'].includes(value.phase)
+    || (value.phase === 'acknowledged') !== (value.impact !== undefined)) fail('Invalid feedback status')
+  if (value.impact !== undefined) brief(value.impact)
+}
+
+function validateDirection(state) {
+  if (state.incompatible !== undefined && state.incompatible !== true) fail('Invalid compatibility flag')
+  if (state.direction === undefined) {
+    if (state.trail !== undefined || state.inheritedThrough !== undefined) fail('Direction is missing')
+    return
+  }
+  const d = assertPlainObject(state.direction, 'direction')
+  assertKeys(d, ['rev', 'topics', 'feedback'], ['rev', 'topics'], 'direction')
+  if (assertNonNegativeInteger(d.rev, 'direction.rev') === 0 || !Array.isArray(d.topics)) fail('Invalid direction')
+  if (state.inheritedThrough !== undefined && assertNonNegativeInteger(state.inheritedThrough, 'inheritedThrough') > d.rev) fail('Future inheritance')
+  if (d.topics.length && !state.items.some(item => item.kind === 'goal')) fail('Direction needs a goal')
+  const criteria = new Set(state.items.filter(item => item.kind === 'criterion').map(item => item.id))
+  const keys = new Set()
+  for (const topic of d.topics) {
+    validateTopic(topic, criteria)
+    if (keys.has(topic.key) || topic.basis !== state.contentRev || topic.at > d.rev) fail('Duplicate or stale topic')
+    keys.add(topic.key)
+  }
+  const f = d.feedback
+  if (f !== undefined) {
+    validateFeedback(f)
+    if (f.basis !== state.contentRev || !d.topics.some(t => t.key === f.key && t.at === f.at)) fail('Stale feedback')
+  }
+  if (!Array.isArray(state.trail)) fail('Direction history is missing')
+  let previous = 0
+  for (const entry of state.trail) {
+    assertPlainObject(entry, 'trail')
+    assertKeys(entry, ['at', 'basis', 'topic', 'feedback', 'reason'], ['at', 'basis', 'reason'], 'trail')
+    if (assertNonNegativeInteger(entry.at, 'trail.at') < previous || entry.at > d.rev || !TRAIL_REASONS.includes(entry.reason)
+      || assertNonNegativeInteger(entry.basis, 'trail.basis') > state.contentRev) fail('Invalid direction history')
+    validateTopic(entry.topic)
+    if (entry.topic.basis !== entry.basis || entry.topic.at > entry.at) fail('Invalid archived topic')
+    if (entry.feedback !== undefined) {
+      validateFeedback(entry.feedback)
+      if (entry.feedback.key !== entry.topic.key || entry.feedback.at !== entry.topic.at || entry.feedback.basis !== entry.basis) fail('Invalid archived feedback')
+    }
+    previous = entry.at
+  }
+}
+
 /** Validate one complete persisted projection state. Returns the value or throws. */
 export function validate(state) {
   assertPlainObject(state, 'state')
   assertKeys(state, [
     'hasRequest', 'requestRef', 'mode', 'rev', 'contentRev', 'items', 'proposals',
-    'receipt', 'checks', 'history', 'operations', 'pendingCalls',
+    'receipt', 'checks', 'history', 'operations', 'pendingCalls', 'direction', 'trail', 'incompatible', 'inheritedThrough', 'queuedFeedbackPost',
   ], ['hasRequest', 'mode', 'rev', 'contentRev', 'items', 'proposals', 'checks', 'history', 'operations', 'pendingCalls'], 'state')
   assertBoolean(state.hasRequest, 'state.hasRequest')
   if (state.requestRef !== undefined) {
@@ -332,6 +436,11 @@ export function validate(state) {
   if (state.contentRev > state.rev) fail('state.contentRev cannot exceed state.rev')
   if (!Array.isArray(state.items)) fail('state.items must be an array')
   const { byId } = validateItemsStructure(state.items, 'state.items')
+  validateDirection(state)
+  if (state.queuedFeedbackPost !== undefined) {
+    validatePost(state.queuedFeedbackPost)
+    if (state.direction?.feedback?.phase !== 'queued' || !postEquals(state.queuedFeedbackPost.direction?.feedback, state.direction.feedback)) fail('Unmatched delivery')
+  }
   if (!Array.isArray(state.proposals)) fail('state.proposals must be an array')
   const proposedIds = new Set()
   for (const [index, proposal] of state.proposals.entries()) {
@@ -372,10 +481,31 @@ export function validate(state) {
 /** Validate the client-visible wire view (no operations or pendingCalls). */
 export function validateView(view) {
   assertPlainObject(view, 'view')
-  const allowed = ['hasRequest', 'requestRef', 'mode', 'rev', 'contentRev', 'items', 'proposals', 'receipt', 'checks', 'history']
+  const allowed = ['hasRequest', 'requestRef', 'mode', 'rev', 'contentRev', 'items', 'proposals', 'receipt', 'checks', 'history', 'direction', 'directionHistory', 'checksBlocked', 'incompatible', 'inheritedThrough']
   const required = ['hasRequest', 'mode', 'rev', 'contentRev', 'items', 'proposals', 'checks', 'history']
   assertKeys(view, allowed, required, 'view')
-  validate({ ...view, operations: [], pendingCalls: {} })
+  const { directionHistory, checksBlocked, ...current } = view
+  validate({ ...current, ...(view.direction ? { trail: [] } : {}), operations: [], pendingCalls: {} })
+  if (checksBlocked !== undefined && checksBlocked !== true) fail('Invalid check flag')
+  if (Boolean(checksBlocked) !== hasUnknownImpact(view) || (checksBlocked && view.checks.some(c => c.result !== 'unverified'))) fail('Unverified scope')
+  if (directionHistory !== undefined) {
+    if (!view.direction || !Array.isArray(directionHistory)) fail('Invalid direction history')
+    for (const row of directionHistory) {
+      const fields = ['key', 'basis', 'first', 'last', 'count', 'reason']
+      assertPlainObject(row, 'summary')
+      assertKeys(row, [...fields, 'lastFeedback'], fields, 'summary')
+      if (assertNonNegativeInteger(row.count, 'count') < 1 || !TRAIL_REASONS.includes(row.reason)) fail('Invalid history summary')
+      for (const topic of [row.first, row.last]) {
+        validateTopic(topic)
+        if (row.key !== topic.key || row.basis !== topic.basis || topic.at > view.direction.rev || topic.basis > view.contentRev) fail('Invalid topic summary')
+      }
+      if (row.first.at > row.last.at) fail('Reversed topic summary')
+      if (row.lastFeedback !== undefined) {
+        validateFeedback(row.lastFeedback)
+        if (row.lastFeedback.key !== row.key || row.lastFeedback.basis !== row.basis || row.lastFeedback.at > row.last.at) fail('Unmatched feedback summary')
+      }
+    }
+  }
   return view
 }
 
@@ -391,6 +521,7 @@ export function toPost(state) {
     proposals: state.proposals,
     ...(state.receipt === undefined ? {} : { receipt: state.receipt }),
     checks: state.checks,
+    ...(state.direction === undefined ? {} : { direction: state.direction }),
   }
   return post
 }
@@ -398,8 +529,8 @@ export function toPost(state) {
 /** Validate the business post that accompanies a log record. */
 export function validatePost(post) {
   assertPlainObject(post, 'post')
-  assertKeys(post, ['hasRequest', 'requestRef', 'mode', 'rev', 'contentRev', 'items', 'proposals', 'receipt', 'checks'], ['hasRequest', 'mode', 'rev', 'contentRev', 'items', 'proposals', 'checks'], 'post')
-  validate({ ...post, history: [], operations: [], pendingCalls: {} })
+  assertKeys(post, ['hasRequest', 'requestRef', 'mode', 'rev', 'contentRev', 'items', 'proposals', 'receipt', 'checks', 'direction'], ['hasRequest', 'mode', 'rev', 'contentRev', 'items', 'proposals', 'checks'], 'post')
+  validate({ ...post, ...(post.direction ? { trail: [] } : {}), history: [], operations: [], pendingCalls: {} })
   return post
 }
 
@@ -505,6 +636,133 @@ function resetChecks(checks, items, nextContentRev) {
     .map(check => ({ criterionId: check.criterionId, revision: nextContentRev, result: 'unverified' }))
 }
 
+function hasUnknownImpact(state) {
+  return state.direction?.topics.some(topic => topic.affected === 'unknown') ?? false
+}
+
+/** Unknown scope hides previous evidence without destroying unrelated checks. */
+export function effectiveChecks(state) {
+  return hasUnknownImpact(state)
+    ? { checksBlocked: true, checks: resetChecks(state.checks, state.items, state.contentRev) }
+    : { checks: state.checks }
+}
+
+function archived(direction, topic, reason) {
+  const { rev: at, feedback } = direction
+  return { at, basis: topic.basis, topic, reason, ...(feedback?.key === topic.key ? { feedback } : {}) }
+}
+
+/** Archive before a content change. A fork keeps the topics but not active delivery. */
+export function closeDirection(state, reason) {
+  const d = state.direction
+  if (!d) return {}
+  const fork = reason === 'fork'
+  const old = fork ? d.topics.filter(t => t.key === d.feedback?.key) : d.topics
+  return {
+    direction: { rev: d.rev, topics: fork ? d.topics : [] },
+    ...(state.queuedFeedbackPost ? { queuedFeedbackPost: undefined } : {}),
+    trail: [...state.trail, ...old.map(topic => archived(d, topic, reason))],
+    ...(fork ? { inheritedThrough: d.rev } : {}),
+  }
+}
+
+export function directionHistory(state) {
+  const groups = new Map()
+  for (const { basis, topic, feedback, reason } of state.trail) {
+    const id = `${basis}:${topic.key}`
+    const row = groups.get(id) ?? { key: topic.key, basis, first: topic, count: 0 }
+    if (row.last?.at !== topic.at) row.count++
+    row.last = topic
+    row.reason = reason
+    if (feedback) row.lastFeedback = feedback
+    groups.set(id, row)
+  }
+  return [...groups.values()]
+}
+
+function readReport(input, rev, state) {
+  assertPlainObject(input, 'report')
+  assertKeys(input, [...REPORT_FIELDS, ...REPORT_OPTIONAL, 'feedbackId'], REPORT_FIELDS, 'report')
+  const { feedbackId, ...topic } = input
+  if (feedbackId !== undefined) assertId(feedbackId, 'feedbackId')
+  for (const field of ['subject', 'summary', 'impact', ...REPORT_OPTIONAL]) {
+    if (topic[field] !== undefined) topic[field] = brief(topic[field])
+  }
+  if (Array.isArray(topic.affected)) topic.affected = [...new Set(topic.affected.map(id => assertId(id, 'affected')))].sort()
+  topic.at = rev
+  topic.basis = state.contentRev
+  const criteria = new Set(state.items.filter(item => item.kind === 'criterion').map(item => item.id))
+  if (topic.risk === 'routine') {
+    validateTopic({ ...topic, risk: 'consequential' }, criteria)
+    return null
+  }
+  validateTopic(topic, criteria)
+  return topic
+}
+
+function directionChange(state, request, actor) {
+  if (!state.items.some(item => item.kind === 'goal')) return errorResult(state, 'NOT_FOUND', 'A goal is required')
+  const d = state.direction ?? { rev: 0, topics: [] }
+  const { action, value, opId } = request
+  const previous = d.feedback
+  const direction = { ...d, rev: d.rev + (action === 'retryFeedback' ? 0 : 1) }
+  const trail = [...(state.trail ?? [])]
+  const invalidate = new Set()
+  const mark = topic => {
+    if (Array.isArray(topic?.affected)) for (const id of topic.affected) invalidate.add(id)
+  }
+  if (action === 'report') {
+    const topic = readReport(request.report, direction.rev, state)
+    if (!topic) return noopResult(state)
+    const old = d.topics.find(t => t.key === topic.key)
+    const follows = previous && previous.key === topic.key
+    if (follows ? (previous.phase !== 'acknowledged' || previous.id !== request.report.feedbackId) : request.report.feedbackId !== undefined) {
+      return errorResult(state, 'STALE_CHANGE', 'Address the latest feedback first')
+    }
+    const changed = !old || REPORT_FIELDS.some(key => !postEquals(old[key], topic[key]))
+    if (!changed && !follows && REPORT_OPTIONAL.every(key => old[key] === topic[key])) return noopResult(state)
+    if (old) trail.push(archived(d, old, 'replace'))
+    if (changed || follows) { mark(old); mark(topic) }
+    if (follows) delete direction.feedback
+    if (changed && topic.kind === 'operation' && !['planned', 'withdrawn'].includes(topic.stage)) {
+      topic.openImpact = { at: topic.at, summary: topic.impact }
+    } else if (old?.openImpact) topic.openImpact = old.openImpact
+    direction.topics = [...d.topics.filter(t => t.key !== topic.key), topic]
+  } else if (action === 'feedback') {
+    assertPlainObject(value, 'feedback')
+    assertKeys(value, ['key', 'at', 'text'], ['key', 'at', 'text'], 'feedback')
+    const topic = d.topics.find(t => t.key === value.key && t.at === value.at)
+    if (!topic) return errorResult(state, 'STALE_BASE', 'Topic changed')
+    const text = brief(value.text)
+    if (previous?.key === topic.key && previous.text === text && previous.phase !== 'acknowledged') return noopResult(state)
+    if (previous) trail.push(archived(d, d.topics.find(t => t.key === previous.key), 'replace'))
+    direction.feedback = {
+      id: changeIdFor(opId), key: topic.key, at: topic.at, basis: topic.basis,
+      text, messageId: messageIdFor(opId), phase: 'queued',
+    }
+    mark(topic)
+  } else if (action === 'retryFeedback') {
+    assertPlainObject(value, 'retryFeedback')
+    assertKeys(value, ['id'], ['id'], 'retryFeedback')
+    if (!previous || previous.id !== value.id) return errorResult(state, 'STALE_CHANGE', 'Feedback changed')
+    if (!['queued', 'unanswered'].includes(previous.phase)) return errorResult(state, 'IN_PROGRESS', 'Already delivered')
+    // Only the live command can check the inbox; replay sees the accepted resend.
+    direction.feedback = { ...previous, messageId: messageIdFor(opId), phase: 'queued' }
+  } else {
+    if (!previous || request.feedbackId !== previous.id) return errorResult(state, 'STALE_CHANGE', 'Feedback changed')
+    if (previous.phase === 'acknowledged') return errorResult(state, 'ALREADY_ACKNOWLEDGED', 'Already answered')
+    if (!['entered', 'unanswered'].includes(previous.phase)) return errorResult(state, 'NOT_ENTERED', 'Not delivered')
+    direction.feedback = { ...previous, phase: 'acknowledged', impact: brief(request.impact) }
+  }
+  const checks = invalidate.size === 0 ? state.checks : state.checks.map(c => invalidate.has(c.criterionId)
+    ? { criterionId: c.criterionId, revision: state.contentRev, result: 'unverified' } : c)
+  const next = { ...state, direction, trail, checks, operations: [...state.operations, makeOperation(request, actor, state)] }
+  // The projection binds at most one inbox snapshot. Another topic can change before it is delivered.
+  if (actor === 'user') delete next.queuedFeedbackPost
+  validate(next)
+  return successResult(next)
+}
+
 function commitHumanContent(state, request, {
   items,
   proposals,
@@ -529,6 +787,7 @@ function commitHumanContent(state, request, {
   const result = { rev, contentRev, changeId }
   const next = {
     ...state,
+    ...closeDirection(state, request.action === 'restart' ? 'restart' : 'content'),
     hasRequest,
     rev,
     contentRev,
@@ -627,10 +886,12 @@ function validateCommonRequest(request, actor) {
       undo: ['action', 'opId', 'baseRev', 'itemId', 'wake'],
       restart: ['action', 'opId', 'baseRev', 'value', 'wake'],
       resend: ['action', 'opId', 'baseRev', 'wake'],
+      feedback: ['action', 'opId', 'baseRev', 'contentRev', 'directionRev', 'value', 'wake'],
+      retryFeedback: ['action', 'opId', 'baseRev', 'contentRev', 'directionRev', 'value', 'wake'],
     }
     assertKeys(request, allowedByAction[request.action], ['action', 'opId', 'baseRev'], 'request')
   } else {
-    if (!AI_ACTIONS.includes(request.action)) return { ok: false, code: 'FORBIDDEN', reason: 'AI may only propose, acknowledge or check' }
+    if (!AI_ACTIONS.includes(request.action)) return { ok: false, code: 'FORBIDDEN', reason: 'Not an AI action' }
     if (request.action === 'propose') {
       assertKeys(request, ['action', 'opId', 'baseRev', 'items'], ['action', 'opId', 'baseRev', 'items'], 'request')
     } else if (request.action === 'ack') {
@@ -638,14 +899,19 @@ function validateCommonRequest(request, actor) {
       assertNonNegativeInteger(request.contentRev, 'request.contentRev')
       assertId(request.changeId, 'request.changeId')
       assertString(request.impact, 'request.impact')
+    } else if (request.action === 'report' || request.action === 'respond') {
+      const fields = ['action', 'opId', 'baseRev', 'contentRev', 'directionRev', ...(request.action === 'report' ? ['report'] : ['feedbackId', 'impact'])]
+      assertKeys(request, fields, fields, 'request')
     } else {
-      assertKeys(request, ['action', 'opId', 'baseRev', 'contentRev', 'checks'], ['action', 'opId', 'baseRev', 'contentRev', 'checks'], 'request')
+      assertKeys(request, ['action', 'opId', 'baseRev', 'contentRev', 'directionRev', 'checks'], ['action', 'opId', 'baseRev', 'contentRev', 'checks'], 'request')
       assertNonNegativeInteger(request.contentRev, 'request.contentRev')
       if (!Array.isArray(request.checks) || request.checks.length === 0) fail('request.checks must be a non-empty array')
     }
   }
   assertId(request.opId, 'request.opId')
   assertNonNegativeInteger(request.baseRev, 'request.baseRev')
+  if (DIRECTION_ACTIONS.includes(request.action)) assertNonNegativeInteger(request.contentRev, 'request.contentRev')
+  if (DIRECTION_ACTIONS.includes(request.action) || request.directionRev !== undefined) assertNonNegativeInteger(request.directionRev, 'request.directionRev')
   if (request.itemId !== undefined) assertId(request.itemId, 'request.itemId')
   if (request.wake !== undefined) {
     assertBoolean(request.wake, 'request.wake')
@@ -696,11 +962,12 @@ export function decide(state, request, actor) {
   }
   if (actor !== 'user' && actor !== 'ai') return errorResult(state, 'INVALID_REQUEST', 'unknown actor')
   try {
+    if (state.incompatible) return errorResult(state, 'INVALID_STATE', 'Unsupported session format')
     const shape = validateCommonRequest(request, actor)
     if (!shape.ok) return errorResult(state, shape.code, shape.reason)
     const existing = state.operations.find(operation => operation.id === request.opId)
     if (existing !== undefined) {
-      if (existing.fingerprint !== stableStringify(request)) {
+      if (existing.actor !== actor || existing.fingerprint !== stableStringify(request)) {
         return errorResult(state, 'OP_ID_REUSED', 'operation id reused with a different payload')
       }
       return {
@@ -713,7 +980,11 @@ export function decide(state, request, actor) {
         reason: 'duplicate operation',
       }
     }
-    if (actor === 'user') {
+    if (DIRECTION_ACTIONS.includes(request.action) || (request.action === 'check' && (state.direction || request.directionRev !== undefined))) {
+      if (request.baseRev !== state.rev || request.directionRev !== (state.direction?.rev ?? 0)) return errorResult(state, 'STALE_BASE', 'Direction changed')
+      if (request.contentRev !== state.contentRev) return errorResult(state, 'STALE_CONTENT', 'Requirements changed')
+      if (request.action !== 'check') return directionChange(state, request, actor)
+    } else if (actor === 'user') {
       if (request.baseRev !== state.rev) {
         return errorResult(state, 'STALE_BASE', `baseRev ${request.baseRev} does not match current rev ${state.rev}`)
       }
@@ -1270,6 +1541,7 @@ export function decide(state, request, actor) {
           }))
           next = {
             ...state,
+            ...closeDirection(state, 'content'),
             rev,
             contentRev,
             items,
@@ -1338,6 +1610,13 @@ export function decide(state, request, actor) {
             }
           } else {
             evidenceOut = undefined
+          }
+          if (result === 'met' && state.direction) {
+            const feedback = state.direction.feedback
+            const pending = feedback && feedback.phase !== 'acknowledged' && state.direction.topics.find(t => t.key === feedback.key)
+            if (hasUnknownImpact(state) || pending?.affected?.includes(input.criterionId)) {
+              return errorResult(state, 'STALE_CHANGE', 'Check the impact and respond to feedback before marking this as met')
+            }
           }
           const nextCheck = {
             criterionId: input.criterionId,

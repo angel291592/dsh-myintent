@@ -73,6 +73,8 @@ export function commandErrorText(result) {
   switch (result.code) {
     case 'STALE_BASE':
     case 'STALE_CONTENT':
+    case 'STALE_CHANGE':
+    case 'IN_PROGRESS':
       return HOST_ERROR_TEXT.conflict
     case 'FORBIDDEN':
     case 'INVALID_STATE':
@@ -97,7 +99,7 @@ export function toolErrorText(result) {
     case 'STALE_CONTENT':
       return 'Content changed since it was read; call intent_alignment read before continuing.'
     case 'STALE_CHANGE':
-      return 'That changeId is no longer the latest correction; call intent_alignment read.'
+      return 'Check the latest correction, feedback and affected criteria with intent_alignment read.'
     case 'NOT_ENTERED':
       return 'That correction has not entered model input yet; wait for it to be delivered.'
     case 'ALREADY_ACKNOWLEDGED':
@@ -150,6 +152,17 @@ function formatHistoryEntries(entries) {
 export function buildMessageContent(previousState, nextState, request, result) {
   const post = result.post
   const lines = []
+  if (request.action === 'feedback' || request.action === 'retryFeedback') {
+    const f = post.direction.feedback
+    const topic = post.direction.topics.find(item => item.key === f.key)
+    return [
+      `User feedback on ${JSON.stringify(topic.subject)} (${f.id}): ${JSON.stringify(f.text)}`,
+      `Approach when sent: ${JSON.stringify(topic.summary)}`,
+      'Read the latest approach. If this feedback is still current, respond with its impact before changing course.',
+      'This does not change requirements, authorize an action, stop other work or undo anything. Check work in progress.',
+      ...post.items.filter(item => item.kind === 'boundary').map(formatItemLine),
+    ].join('\n')
+  }
   if (request.action === 'mode') {
     lines.push(`[dsh-myintent] mode ${previousState.mode} -> ${post.mode} · rev ${post.rev} · contentRev ${post.contentRev}`)
     lines.push('This mode applies from your next step. It only changes how you ask questions; confirmed requirements and current work are unchanged.')
@@ -187,7 +200,7 @@ export function buildHumanMessage(previousState, nextState, request, result) {
   const source = {
     kind: 'intent-router',
     type: 'intent-router/change',
-    version: 1,
+    version: result.post.direction ? 2 : 1,
     origin: 'user',
     action: request.action,
     opId: request.opId,
@@ -216,7 +229,7 @@ function parseCommandPayload(rawInput) {
     return undefined
   }
   if (!isPlainObject(payload)) return undefined
-  const allowed = ['action', 'opId', 'baseRev', 'itemId', 'value', 'wake']
+  const allowed = ['action', 'opId', 'baseRev', 'itemId', 'value', 'wake', 'contentRev', 'directionRev']
   if (Object.keys(payload).some(key => !allowed.includes(key))) return undefined
   if (!HUMAN_ACTIONS.includes(payload.action)) return undefined
   return payload
@@ -253,9 +266,9 @@ async function handleCommand(ctx, projectionHandle, invocation) {
         if (result.duplicate) return { kind: 'success', text: successTextFor(payload.action) }
         return { kind: 'success', text: payload.action === 'mode' ? 'Mode unchanged.' : 'No change.' }
       }
-      if (payload.action === 'resend' && state.receipt !== undefined
-        && state.receipt.phase !== 'acknowledged' && state.receipt.phase !== 'entered') {
-        const pending = messageInInbox(agent, state.receipt.messageId)
+      const retry = payload.action === 'retryFeedback' ? state.direction?.feedback : payload.action === 'resend' ? state.receipt : undefined
+      if (retry !== undefined && retry.phase !== 'acknowledged' && retry.phase !== 'entered') {
+        const pending = messageInInbox(agent, retry.messageId)
         if (pending === true) return { kind: 'error', text: HOST_ERROR_TEXT.queued }
         if (pending === undefined) return { kind: 'error', text: HOST_ERROR_TEXT.unavailable }
       }

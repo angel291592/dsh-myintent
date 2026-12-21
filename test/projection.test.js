@@ -7,6 +7,7 @@ import {
   stableStringify,
   toPost,
   validate,
+  validatePost,
   validateView,
 } from '../src/contract.js'
 import { apply, init, projectionDefinition, view } from '../src/projection.js'
@@ -360,7 +361,7 @@ test('persisted checkpoint round-trips through validation and view', () => {
   }, 3).state
   const stored = JSON.parse(JSON.stringify(state))
   validate(stored)
-  assert.equal(projectionDefinition.stateVersion, 1)
+  assert.equal(projectionDefinition.stateVersion, 2)
   assert.equal(projectionDefinition.key, 'intentRouter')
   assert.equal(projectionDefinition.stateSchema.parse(stored).mode, 'low')
   const wire = projectionDefinition.wire.viewSchema.parse(view(stored))
@@ -370,4 +371,256 @@ test('persisted checkpoint round-trips through validation and view', () => {
   assert.equal('pendingCalls' in wire, false)
   assert.equal(postEquals(toPost(stored), toPost(state)), true)
   assert.equal(stableStringify(stored), stableStringify(state))
+})
+
+// Direction replay and a fixed v1 compatibility example.
+
+function applyToolForDirection(state, callId, args, seq) {
+  const callEvent = {
+    type: 'tool/call', seq,
+    data: { callId, name: 'intent_alignment', arguments: JSON.stringify(args) },
+  }
+  const call = apply(state, callEvent)
+  const result = decide(call, { ...args, opId: callId }, 'ai')
+  assert.equal(result.ok, true, `${args.action}: ${result.reason}`)
+  const marker = result.post !== undefined && Object.hasOwn(result.post, 'direction')
+  const meta = result.noop === true
+    ? undefined
+    : {
+        intentRouter: {
+          type: 'intent-router/post',
+          version: marker ? 2 : 1,
+          stateVersion: marker ? 2 : 1,
+          callId,
+          action: args.action,
+          baseRev: args.baseRev,
+          contentRev: args.contentRev ?? state.contentRev,
+          post: result.post,
+        },
+      }
+  const resultEvent = {
+    type: 'tool/result', seq: seq + 1,
+    data: {
+      message: { role: 'tool', toolCallId: callId, isError: false, content: [] },
+      ...(meta === undefined ? {} : { meta }),
+    },
+  }
+  return { call, next: apply(call, resultEvent), callEvent, resultEvent }
+}
+
+function buildDirectionProjection() {
+  let state = apply(init(), humanEvent(1, '把订单页的评价按优先级排序'))
+  state = appendHuman(state, {
+    action: 'edit', opId: 'op-g', baseRev: state.rev, value: { kind: 'goal', text: '把订单页的评价按优先级排序' },
+  }, 2).state
+  state = appendHuman(state, {
+    action: 'edit', opId: 'op-rank', baseRev: state.rev,
+    value: { kind: 'criterion', text: '不能付款的问题排在配色之前' },
+  }, 3).state
+  state = appendHuman(state, {
+    action: 'edit', opId: 'op-privacy', baseRev: state.rev,
+    value: { kind: 'criterion', text: '导出页不展示客户手机号' },
+  }, 4).state
+  const rankId = state.items.find(item => item.text.includes('不能付款')).id
+  const privacyId = state.items.find(item => item.text.includes('手机号')).id
+  state = applyTool(state, 'call-base-check', {
+    action: 'check', baseRev: state.rev, contentRev: state.contentRev,
+    checks: [
+      { criterionId: rankId, result: 'met', evidence: '演示记录：当前榜单先列不能付款' },
+      { criterionId: privacyId, result: 'met', evidence: '演示记录：样本已脱敏' },
+    ],
+  }, 5).next
+  return { state, rankId, privacyId }
+}
+
+test('many changes to one topic replay as one reminder, without copying history into posts', t => {
+  const { state: original, rankId } = buildDirectionProjection()
+  const events = []
+  let state = original
+  const size = value => Buffer.byteLength(JSON.stringify(value))
+  const count = 48
+  for (let i = 0; i < count; i++) {
+    const args = { action: 'report', baseRev: state.rev, contentRev: state.contentRev, directionRev: i,
+      report: { key: 'rank', kind: 'choice', risk: 'consequential', stage: 'planned', subject: '排序方式',
+        summary: i % 2 ? '按交易影响排' : '按人数排', impact: i % 2 ? '付款优先' : '搜索优先', affected: [rankId] } }
+    const seq = events.length + 7
+    const update = applyToolForDirection(state, `write-${i}`, args, seq)
+    const expected = view(update.next)
+    const repeat = applyToolForDirection(update.next, `repeat-${i}`, { ...args, directionRev: i + 1 }, seq + 2)
+    const noise = { type: 'tool/call', seq: seq + 4, data: { name: 'unrelated', callId: `other-${i}`, arguments: 'not part of the direction' } }
+    events.push(update.callEvent, update.resultEvent, repeat.callEvent, repeat.resultEvent, noise)
+    state = apply(repeat.next, noise)
+    assert.equal(view(state), expected)
+    assert.equal(expected.direction.topics.length, 1)
+    assert.equal(expected.direction.rev, i + 1)
+    assert.equal('trail' in toPost(state), false)
+    assert.equal('directionHistory' in toPost(state), false)
+  }
+  const start = performance.now()
+  const replay = events.reduce(apply, original)
+  const ms = performance.now() - start
+  assert.deepEqual(replay, state)
+  const summary = view(replay).directionHistory
+  assert.equal(summary.length, 1)
+  assert.equal(summary[0].count, count - 1)
+  assert.equal(summary[0].first.at, 1)
+  assert.equal(summary[0].last.at, count - 1)
+  validateView(view(replay))
+  t.diagnostic(`direction: ${events.length} events, ${ms.toFixed(2)} ms, post ${size(toPost(replay))} bytes, view ${size(view(replay))} bytes`)
+})
+
+test('one fixed fictional v1 record still replays exactly and wire view stays clean', () => {
+  const oldMessage = {
+    id: 'ir-op-goal-old',
+    role: 'user',
+    content: [{ type: 'text', text: '[dsh-myintent] old fixture; body is context only' }],
+    source: {
+      kind: 'intent-router', type: 'intent-router/change', version: 1, origin: 'user',
+      action: 'edit', opId: 'op-goal-old', baseRev: 1, contentRev: 1,
+      changeId: 'chg-8a9386e24180c91a',
+      request: {
+        action: 'edit', opId: 'op-goal-old', baseRev: 1,
+        value: { kind: 'goal', text: '导出方案，不写代码' },
+      },
+      post: {
+        hasRequest: true,
+        requestRef: { messageId: 'msg-1', seq: 1, text: '给我导出方案' },
+        mode: 'balance', rev: 2, contentRev: 2,
+        items: [{ id: 'itm-72758a287feba4f0', kind: 'goal', text: '导出方案，不写代码', source: 'confirmed', locked: true, rev: 1 }],
+        proposals: [],
+        receipt: { revision: 2, changeId: 'chg-8a9386e24180c91a', messageId: 'ir-op-goal-old', phase: 'queued' },
+        checks: [],
+      },
+    },
+  }
+  let state = apply(init(), humanEvent(1, '给我导出方案'))
+  state = apply(state, {
+    type: 'agent/inbox/spliced', seq: 2,
+    data: { target: 'next-step', start: 0, inserted: [oldMessage] },
+  })
+  assert.equal(state.hasRequest, true)
+  assert.equal(state.rev, 2)
+  assert.equal(state.contentRev, 2)
+  assert.equal(state.items.length, 1)
+  assert.equal(state.items[0].text, '导出方案，不写代码')
+  assert.equal(state.receipt.messageId, 'ir-op-goal-old')
+  assert.equal(state.receipt.changeId, 'chg-8a9386e24180c91a')
+  assert.equal(Object.hasOwn(state, 'direction'), false)
+  assert.equal(Object.hasOwn(state, 'trail'), false)
+  validate(state)
+  validatePost(toPost(state))
+  validateView(view(state))
+  assert.equal(postEquals(toPost(state), oldMessage.source.post), true)
+  assert.equal(JSON.stringify(view(state)).includes('"trail"'), false)
+  assert.equal(JSON.stringify(toPost(state)).includes('"trail"'), false)
+})
+
+test('projection cache version advances to 2 and report replay rejects v1 writes once direction is active', () => {
+  assert.equal(projectionDefinition.key, 'intentRouter')
+  assert.equal(projectionDefinition.stateVersion, 2)
+  const first = buildDirectionProjection()
+  const base = first.state
+  const reportArgs = {
+    action: 'report', baseRev: base.rev, contentRev: base.contentRev, directionRev: 0,
+    report: {
+      key: 'priority', kind: 'choice', stage: 'planned', risk: 'consequential',
+      subject: '排序方式', summary: '按反馈条数排序', impact: '配色可能排在不能付款之前',
+      alternative: '先处理不能付款的问题', affected: [first.rankId],
+    },
+  }
+  const reportCall = { type: 'tool/call', seq: 7, data: { callId: 'call-report-1', name: 'intent_alignment', arguments: JSON.stringify(reportArgs) } }
+  const beforeCall = view(base)
+  const pending = apply(base, reportCall)
+  assert.equal(view(pending), beforeCall, 'an unconfirmed call alone does not change the view')
+  assert.ok(pending.pendingCalls['call-report-1'])
+  const reported = applyToolForDirection(base, 'call-report-1', reportArgs, 7)
+  const state = reported.next
+  assert.equal(state.direction.rev, 1)
+  assert.equal(state.pendingCalls['call-report-1'], undefined)
+  assert.equal(view(state).checks.find(check => check.criterionId === first.rankId).result, 'unverified')
+  assert.equal(view(state).checks.find(check => check.criterionId === first.privacyId).result, 'met')
+  validate(state)
+  validatePost(toPost(state))
+  const wireView = view(state)
+  validateView(wireView)
+  for (const key of ['operations', 'pendingCalls', 'trail']) {
+    assert.equal(key in wireView, false, key)
+    assert.equal(key in toPost(state), false, key)
+    assert.equal(JSON.stringify(wireView).includes(`"${key}"`), false, key)
+    assert.equal(JSON.stringify(toPost(state)).includes(`"${key}"`), false, key)
+  }
+  assert.equal(JSON.stringify(state).includes('call-base-check'), true, 'internal operation ids stay only in state')
+  assert.equal(JSON.stringify(toPost(state)).includes('call-base-check'), false)
+  // Replaying the identical event log twice yields the identical state and view.
+  const replay = buildDirectionProjection()
+  const replayReport = applyToolForDirection(replay.state, 'call-report-1', reportArgs, 7)
+  assert.equal(stableStringify(replayReport.next), stableStringify(state))
+  assert.deepEqual(view(replayReport.next), wireView)
+  assert.equal(postEquals(toPost(replayReport.next), reported.resultEvent.data.meta.intentRouter.post), true)
+  // Duplicate report content is a no-op that keeps the cached view reference.
+  const duplicateArgs = { ...reportArgs, baseRev: state.rev, contentRev: state.contentRev, directionRev: state.direction.rev }
+  const duplicate = applyToolForDirection(state, 'call-report-dup', duplicateArgs, 9)
+  assert.equal(duplicate.next.direction.rev, 1)
+  assert.equal(view(duplicate.next), view(state))
+  // A newer event format may still use an older cache version. Never write past it.
+  const forgedArgs = { ...duplicateArgs, report: { ...duplicateArgs.report, summary: '按反馈人数排序', impact: '少数人集中反馈的问题可能被压低' } }
+  const forgedCallEvent = { type: 'tool/call', seq: 11, data: { callId: 'call-future', name: 'intent_alignment', arguments: JSON.stringify(forgedArgs) } }
+  const forgedCall = apply(state, forgedCallEvent)
+  const forgedNext = apply(forgedCall, {
+    type: 'tool/result', seq: 12,
+    data: {
+      message: { role: 'tool', toolCallId: 'call-future', isError: false, content: [] },
+      meta: {
+        intentRouter: {
+          type: 'intent-router/post', version: 3, stateVersion: 2, callId: 'call-future',
+          action: 'report', baseRev: state.rev, contentRev: state.contentRev,
+          post: decide(forgedCall, { ...forgedArgs, opId: 'call-future' }, 'ai').post,
+        },
+      },
+    },
+  })
+  assert.equal(forgedNext.direction.rev, 1)
+  assert.equal(forgedNext.pendingCalls['call-future'], undefined)
+  assert.deepEqual(view(forgedNext), { ...view(state), incompatible: true })
+  assert.equal(decide(forgedNext, { action: 'mode', opId: 'no-write', baseRev: state.rev, value: 'deep' }, 'user').ok, false)
+  const future = structuredClone(reported.resultEvent)
+  future.data.meta.intentRouter.version = 3
+  future.data.meta.intentRouter.stateVersion = 3
+  future.data.meta.intentRouter.extraFromFutureFormat = true
+  const incompatible = apply(pending, future)
+  assert.equal(view(incompatible).incompatible, true)
+  assert.equal(decide(incompatible, { action: 'mode', opId: 'blocked', baseRev: base.rev, value: 'deep' }, 'user').ok, false)
+  // Once direction is active, a v1-formatted human edit is refused.
+  const editRequest = { action: 'edit', opId: 'op-v1-after-direction', baseRev: state.rev, value: { kind: 'boundary', text: '不修改原始评价数据' } }
+  const editDecision = decide(state, editRequest, 'user')
+  assert.equal(editDecision.ok, true, editDecision.reason)
+  const v2Message = buildHumanMessage(state, editDecision.state, editRequest, editDecision)
+  const futureHuman = structuredClone(v2Message)
+  futureHuman.source.version = 3
+  delete futureHuman.source.request
+  delete futureHuman.source.baseRev
+  const protectedState = apply(state, { type: 'agent/inbox/spliced', data: { inserted: [futureHuman, v2Message] } })
+  assert.equal(view(protectedState).incompatible, true)
+  assert.deepEqual(protectedState.items, state.items)
+  assert.equal(v2Message.source.version, 2)
+  assert.equal(v2Message.source.post.direction.rev, 1)
+  const v1Message = JSON.parse(JSON.stringify(v2Message))
+  v1Message.source.version = 1
+  const afterV1 = apply(state, {
+    type: 'agent/inbox/spliced', seq: 13,
+    data: { target: 'next-step', start: 0, inserted: [v1Message] },
+  })
+  assert.deepEqual(afterV1, state)
+  assert.equal(afterV1.direction.rev, 1)
+  // Fork keeps direction and history, marks inheritance, and clears parent delivery state.
+  const forked = apply(state, { type: 'session/end-seed', seq: 14, data: { inherited: true } })
+  assert.equal(forked.direction.rev, state.direction.rev)
+  assert.deepEqual(forked.direction.topics.map(topic => topic.key), state.direction.topics.map(topic => topic.key))
+  assert.equal(forked.inheritedThrough, state.direction.rev)
+  assert.equal(Object.hasOwn(forked, 'receipt'), false)
+  assert.deepEqual(forked.pendingCalls, {})
+  assert.deepEqual(forked.items, state.items)
+  validate(forked)
+  validatePost(toPost(forked))
+  validateView(view(forked))
 })
