@@ -8,11 +8,12 @@
 import { projectionDefinition } from './src/projection.js'
 import { registerActions } from './src/commands.js'
 import { registerAlignment } from './src/tool.js'
+import { registerDraftReminder } from './src/reminder.js'
 
 export const name = 'dsh-myintent'
 
 /** Required Host services; root checks use the optional `subagents` service at write time. */
-export const inject = ['sessionProjections', 'commands', 'tools']
+export const inject = ['sessionProjections', 'commands', 'tools', 'systemPrompt']
 
 const registeredContexts = new WeakSet()
 
@@ -29,6 +30,7 @@ export async function apply(ctx) {
     const projectionHandle = await projections.register(projectionDefinition)
     registerActions(ctx, projectionHandle)
     registerAlignment(ctx, projectionHandle)
+    registerDraftReminder(ctx, projectionHandle)
     ctx.effect(() => () => {
       registeredContexts.delete(ctx)
     }, 'intent-router: registration lifetime')

@@ -1,6 +1,6 @@
 {
   "name": "dsh-myintent",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "description": "See the key decisions and actions AI records, steer the work, and check what remains unverified.",
   "type": "module",
   "license": "MIT",
@@ -9,7 +9,7 @@
     "url": "git+https://github.com/angel291592/dsh-myintent.git"
   },
   "engines": {
-    "dsh": "^0.3.0-rc.2"
+    "dsh": "^0.3.0-rc.5"
   },
   "exports": {
     ".": "./index.js",

@@ -15,9 +15,9 @@ Could removing a duplicate lose a signed page? Will a saved change survive sign-
 
 Records can be incomplete. The plugin does not block or undo actions or run tests. An AI reply is not completion, and an AI check is not your acceptance.
 
-**First draft, marked tentative.** When a task is clear and will produce a deliverable, the plugin guides the AI to record a starting draft in its normal reply: a summary goal, with explicit scope, constraints, and acceptance recorded separately as outcomes, boundaries, and criteria. It does not invent unsupported items or turn a guess into your decision. If an ambiguity could change the direction, the AI asks the key question first; greetings, explanations, and rounds with no change do not create a goal, and existing goals are not overwritten. An AI-created draft is labelled “AI draft” and never replaces your confirmation. Spot checks with two configured model routes in Chinese and English passed for drafting, clarification, corrections, and re-checks; model behavior is not guaranteed on every request.
+**First draft, marked tentative.** When a task is clear and will produce a deliverable, the plugin guides the AI to record a starting draft in its normal reply: a summary goal, with explicit scope, constraints, and acceptance recorded separately as outcomes, boundaries, and criteria. It does not invent unsupported items or turn a guess into your decision. If an ambiguity could change the direction, the AI asks the key question first; greetings, explanations, and rounds with no change do not create a goal, and existing goals are not overwritten. An AI-created draft is labelled “AI draft” and never replaces your confirmation. While a root session has no goal yet—including the first step before DSH commits the user message to the projection—a short conditional reminder in the system prompt asks the model to draft before other tool calls; it withdraws once a goal exists, is not shown to subagents, and never blocks tools or adds a model request. Model behavior is still guidance, not a guarantee on every request.
 
-**A clear first draft while the AI works.** When the AI is answering your first request and has not written its understanding yet, the pane says “No need to fill it in first. AI will write its understanding.” The main note reads: “Within a few minutes of the action starting, the AI will output its understanding of your intent and keep updating it. You can add your understanding at any time to guide the AI better.” Once a turn ends without a recorded intent — a greeting, an explanation, or a question back to you — that promise disappears and the pane switches to “No intent recorded for this turn.” You can still add your own understanding or ask the AI for a draft; you are never required to fill in a form first. The input strip carries the short version while the AI is running and the same neutral after-turn sentence when the turn ends without a goal.
+**An honest note while the AI works.** When the AI is answering your first request and has not written its understanding yet, the pane says “No need to fill it in first. AI will write its understanding.” The main note reads: “Once the AI starts working on the task, its understanding will appear here and keep updating. A pure explanation or a clarifying question may not get its own record. You can add your understanding at any time to guide the AI better.” Once a turn ends without a recorded intent — a greeting, an explanation, or a question back to you — the note switches to “No intent recorded for this turn.” You can still add your own understanding or ask the AI for a draft; you are never required to fill in a form first. The input strip carries “The AI's understanding will appear here once it drafts one” while the AI is running and the same neutral after-turn sentence when the turn ends without a goal. Neither promises a draft within minutes.
 
 **Review one consequence at a time.** MyIntent highlights the choice most likely to need your attention. Compare the current approach with an alternative. Ask for a check, suggest a change, or explicitly save a new requirement. See whether feedback arrived, what AI said and what evidence is still missing.
 
@@ -29,14 +29,14 @@ Records can be incomplete. The plugin does not block or undo actions or run test
 
 ### Installation and status
 
-Install `dsh-myintent@3.0.0` in a recoverable DeepSeek Harness profile. This package is independent of the prompt-only Skill. See the [plugin guide](https://github.com/angel291592/dsh-myintent/blob/main/docs/dsh-plugin.md) for compatibility, migration, and recovery.
+Install `dsh-myintent@3.1.0` in a recoverable DeepSeek Harness profile (DSH `^0.3.0-rc.5`). This package is independent of the prompt-only Skill. See the [plugin guide](https://github.com/angel291592/dsh-myintent/blob/main/docs/dsh-plugin.md) for compatibility, migration, and recovery.
 
 **Coming from `dsh-intent-router` 1.x?** Remove the old package first, then install the new one in the same profile:
 
 1. Remove the old package: `dsh plugin --profile <profile> remove dsh-intent-router`
-2. Install the new package: `dsh plugin --profile <profile> add dsh-myintent@3.0.0`
+2. Install the new package: `dsh plugin --profile <profile> add dsh-myintent@3.1.0`
 
-Upgrading from `dsh-myintent` 2.0.0 or earlier keeps saved records readable; no batch migration is needed. Version 3.0.0 adds direction records and feedback. Older versions may miss later records. Do not continue that conversation after downgrading.
+Upgrading from `dsh-myintent` 3.0.0 or earlier keeps saved records readable; no batch migration is needed. Version 3.1.0 adds the conditional first-draft reminder and honest waiting copy while keeping the 3.0.0 direction records and feedback. Older versions may miss later records. Do not continue that conversation after downgrading once direction features were used.
 
 ---
 
@@ -50,9 +50,9 @@ dsh-myintent 是面向 DeepSeek Harness 的意图管理插件，让同一份意�
 
 记录可能不全。插件不会拦截、撤销操作，也不替你跑测试；AI 的回应不等于做完，核对不等于你的验收。
 
-**首份草稿，明确标为暂定。** 任务目标明确、会产出交付物时，插件引导 AI 在正常回复里先记下一份可纠正的草稿：用概括的目标说明要交付什么，把明确的范围、约束和验收分别记成子目标、边界和完成标准；不编造没有依据的条目，也不把猜测当成你的决定。目标还有会改变方向的不明确处，先问关键问题；闲聊、纯解释和没有变化的轮次不建目标，已有目标也不会被覆盖。AI 自动写下的草稿标为「AI 暂定」，不代替你的确认。已在两条配置模型路线的中英文抽测中验证草稿、澄清、纠偏与重新核对；模型仍不保证每次请求都遵守指引。
+**首份草稿，明确标为暂定。** 任务目标明确、会产出交付物时，插件引导 AI 在正常回复里先记下一份可纠正的草稿：用概括的目标说明要交付什么，把明确的范围、约束和验收分别记成子目标、边界和完成标准；不编造没有依据的条目，也不把猜测当成你的决定。目标还有会改变方向的不明确处，先问关键问题；闲聊、纯解释和没有变化的轮次不建目标，已有目标也不会被覆盖。AI 自动写下的草稿标为「AI 暂定」，不代替你的确认。只要主会话还没有目标——包括首条用户消息尚未进入投影的第一步——系统提示里就会多一条简短的条件提醒，请模型在调用其他工具前先写草稿；目标出现后自动撤回，子代理看不到，不阻塞工具，也不增加模型请求。模型是否遵守仍属引导，不保证每次请求都照做。
 
-**AI 动笔前，先给出清楚的等待说明。** AI 正在回答首条请求、还没写下理解时，面板会显示「不用先填，AI 会写出对你的理解」，并说明：AI将在行动开始的数分钟内输出对你意图的理解，并持续更新，你随时可以加入你的理解用于更好地引领AI。一轮结束后仍没有记录意图（例如问候、纯解释，或反过来等你澄清），这条承诺立即消失，面板改为「这一轮还没有写下意图」，说明 AI 可能还在澄清，或这一轮不需要单独记录，你可以补充自己的理解或让它先写草稿；不会用填表压力或虚假的进度催促你。输入区文字条在运行中显示简短版，回合结束后显示同一句中性说明。
+**AI 动笔前，给出如实的等待说明。** AI 正在回答首条请求、还没写下理解时，面板会显示「不用先填，AI 会写出对你的理解」，并说明：「AI开始处理后，会把对任务的理解写在这里并持续更新；如果只是问答、解释或还在澄清，也可能不单独记录。你随时可以补充自己的理解来引导AI。」一轮结束后仍没有记录意图（例如问候、纯解释，或反过来等你澄清），面板改为「这一轮还没有写下意图」，说明 AI 可能还在澄清，或这一轮不需要单独记录，你可以补充自己的理解或让它先写草稿；不会用填表压力或虚假的进度催促你。输入区文字条在运行中显示「AI 理解任务后会写在这里」，回合结束后显示同一句中性说明；都不再承诺几分钟内必然写出。
 
 **一次先看一个后果。** MyIntent 把最值得你看的选择放在前面。展开对比当前做法和另一种选择，直接要求补验、调整做法或另存为新要求。随后查看反馈有没有送达、AI 怎么回应、还差什么依据。
 
@@ -64,11 +64,11 @@ dsh-myintent 是面向 DeepSeek Harness 的意图管理插件，让同一份意�
 
 ### 安装与状态
 
-请在可以恢复的 DeepSeek Harness 配置中安装 `dsh-myintent@3.0.0`。此插件独立于纯提示词 Skill。兼容范围、迁移和恢复办法见[插件说明](https://github.com/angel291592/dsh-myintent/blob/main/docs/dsh-plugin.md)。
+请在可以恢复的 DeepSeek Harness 配置中安装 `dsh-myintent@3.1.0`（DSH `^0.3.0-rc.5`）。此插件独立于纯提示词 Skill。兼容范围、迁移和恢复办法见[插件说明](https://github.com/angel291592/dsh-myintent/blob/main/docs/dsh-plugin.md)。
 
 **从 `dsh-intent-router` 1.x 迁移？** 请在同一配置里先移除旧包，再安装新包：
 
 1. 移除旧包：`dsh plugin --profile <配置名> remove dsh-intent-router`
-2. 安装新包：`dsh plugin --profile <配置名> add dsh-myintent@3.0.0`
+2. 安装新包：`dsh plugin --profile <配置名> add dsh-myintent@3.1.0`
 
-从 `dsh-myintent` 2.0.0 或更早版本升级时，已保存的记录仍可读取，不需要批量迁移。3.0.0 新增方向记录与反馈；旧版可能看不到后续记录，请不要降级后继续同一对话。
+从 `dsh-myintent` 3.0.0 或更早版本升级时，已保存的记录仍可读取，不需要批量迁移。3.1.0 新增条件首稿提醒与如实的等待文案，保留 3.0.0 的方向记录与反馈；旧版可能看不到后续记录，请不要在一段用过方向功能的对话上降级续写。

@@ -1,8 +1,8 @@
 # dsh-myintent for DeepSeek Harness (plugin)
 
 This page is the module guide for the DeepSeek Harness (DSH) plugin in this repository. The
-plugin in this repository is `dsh-myintent` 3.0.0 (MIT, targeting DeepSeek Harness
-`^0.3.0-rc.2`). The [npm versions](https://www.npmjs.com/package/dsh-myintent?activeTab=versions)
+plugin in this repository is `dsh-myintent` 3.1.0 (MIT, targeting DeepSeek Harness
+`^0.3.0-rc.5`). The [npm versions](https://www.npmjs.com/package/dsh-myintent?activeTab=versions)
 and [GitHub releases](https://github.com/angel291592/dsh-myintent/releases) list published artifacts.
 Match the package version to its `dsh-myintent@` tag, not the separate Skill's `v` tags. The
 pre-2.0.0 package name `dsh-intent-router` and its `1.x` releases remain historical and are not
@@ -16,7 +16,7 @@ not require it, install it, or write `.intent/` files. Both can be present in th
 | Piece | Location | Purpose |
 |---|---|---|
 | Bundle manifest | `package.json`, `cordis.patch.yml` | Declares the DSH bundle, exports, host/client entries, locale and icon files, and a single inserted plugin row named `dsh-myintent`. |
-| Host entry | `index.js`, `src/contract.js`, `src/projection.js`, `src/commands.js`, `src/tool.js` | Registers one session projection, one command, and one tool after the projection handle is ready. Pure ESM; no build step and no runtime dependency list. |
+| Host entry | `index.js`, `src/contract.js`, `src/projection.js`, `src/commands.js`, `src/tool.js`, `src/reminder.js` | Registers one session projection, one command, and one tool after the projection handle is ready, plus one conditional system-prompt section that exists only while a root session has no goal yet. Pure ESM; no build step and no runtime dependency list. |
 | Client entry | `client.js` | A single browser factory loaded through `window.__ModuleLoader__.load`. It hard-injects `slots` and `locale`; sidebar services and `remote.commands` are attached through optional `ctx.inject`, so a missing sidebar or remote namespace leaves the dock usable and reports unavailable rather than throwing. It imports only React. |
 | Locale and icon | `locale/zh.json`, `locale/en.json`, `icon.svg` | Bilingual metadata (the display title is `dsh-myintent` in both languages) and a self-contained 36×36 SVG icon. |
 
@@ -37,7 +37,7 @@ were checked and installed in isolated profiles under the old package name; the 
 ### Automated releases
 
 Pushing an annotated tag named `dsh-myintent@<stable-version>` (for example
-`dsh-myintent@3.0.0`, without a prerelease suffix) on a commit
+`dsh-myintent@3.1.0`, without a prerelease suffix) on a commit
 already on `main` triggers `.github/workflows/release.yml`. The tag message must contain exactly
 one `pack-content-sha256:<64 hex>` line for the payload, computed by `scripts/release.mjs build`;
 `docs/releases/<tag>.md` supplies the public release notes. The workflow checks the tag commit,
@@ -55,9 +55,11 @@ is stored in the repository. A failed pre-publish check stops before npm receive
 artifacts and historical verification remain under [Release status](#release-status).
 
 DSH session logs are the only source of truth. The plugin registers the session projection
-`intentRouter`, with cache state version `2` in 3.0.0; 2.0.0 and earlier use version `1`. It does
-not add session events, call
-`appendPluginRecord()`, write repository files, or store a second copy of the conversation.
+`intentRouter`, with cache state version `2` in 3.0.0 and later; 2.0.0 and earlier use version `1`.
+It adds no custom session event type and does not call
+`appendPluginRecord()`, write repository files, or store a second copy of the conversation. Its
+conditional reminder is an ordinary DSH system-prompt section; DSH's own prompt admission records
+`system/message` updates when sections change.
 
 The public wire view exposes:
 
@@ -178,8 +180,8 @@ the AI acknowledged understanding, and a delivered feedback still requires an ex
 
 ### First-draft guidance
 
-The first-draft flow adds no action, field, event, service, background turn, or store of its own.
-`GUIDANCE` in `src/tool.js` instructs the model to use the existing `read` and `propose` actions
+The first-draft flow adds no action, field, event type, background turn, store, or extra model
+request of its own. `GUIDANCE` in `src/tool.js` instructs the model to use the existing `read` and `propose` actions
 as follows:
 
 - For a clear request that will produce a deliverable, in the same normal reply, read current
@@ -207,8 +209,23 @@ as follows:
   been recorded when that affects current work, and leave manual entry available. Work with no
   other blocker may continue; actions awaiting a necessary decision do not.
 
-This is model-facing guidance, not an enforced host behavior. Offline bridge tests check the tool
-behavior and assertions on the guidance text; they do not prove that a real model follows it.
+**Conditional host reminder (3.1.0).** While a root session has no goal yet, `registerDraftReminder()`
+in `src/reminder.js` contributes the `myintent:first-draft-reminder` section to DSH's ordinary
+system-prompt assembly, ordered just after `team:policy` and `tool:team-fit`. This includes the
+first model step, when DSH is assembling the system prompt before the new user message has been
+committed to the session projection. It asks the model to call `read` and then `propose` before
+other tool calls when a deliverable request is clear enough, and keeps the same exceptions for
+greetings, pure explanations, unchanged rounds, and unanswered direction questions. It is
+evaluated from the projection state at each assembly and returns empty text once any goal exists,
+when there is no session, for subagent sessions (`header.delegationDepth > 0`), when
+`intent_alignment` is unavailable in that scope, or when the state cannot be read or is an unknown
+newer format. Registering it neither changes projection state nor writes plugin records; DSH may
+record its normal `system/message` section admissions in the session log. It does not intercept,
+wrap, or block tools and adds no model call, turn, inbox message, timer, or polling.
+
+The tool guidance and the conditional reminder are model-facing advice, not enforced host behavior.
+Offline bridge tests check the tool behavior, the reminder's state conditions, and assertions on
+the guidance text; they do not prove that a real model follows it.
 The same applies to the direction guidance: the model is told to report material choices and
 operations, pause affected risky work for the actual decision and required approvals even when
 recording fails, respond to delivered feedback, and label claims as AI-reported. The plugin does
@@ -316,13 +333,15 @@ old session is written when no main session is on screen.
 - **Waiting, after-turn, and empty states.** Before the first request the pane offers "Write the
   goal" / "写下目标", a short draft guide and example, and no waiting copy. On a first request
   without a goal, while the turn runs, the pane shows "No need to fill it in first. AI will write
-  its understanding." / "不用先填，AI 会写出对你的理解", the full note "Within a few minutes of
-  the action starting, the AI will output its understanding of your intent and keep updating it.
-  You can add your understanding at any time to guide the AI better." / "AI将在行动开始的数分钟内输出对你意图的理解，并持续更新，你随时可以加入你的理解用于更好地引领AI", and only the
+  its understanding." / "不用先填，AI 会写出对你的理解", the full honest note "Once the AI starts
+  working on the task, its understanding will appear here and keep updating. A pure explanation or
+  a clarifying question may not get its own record. You can add your understanding at any time to
+  guide the AI better." / "AI开始处理后，会把对任务的理解写在这里并持续更新；如果只是问答、解释或还在澄清，也可能不单独记录。你随时可以补充自己的理解来引导AI。", and only the
   secondary "Add my understanding" / "补充我的理解" action. Once the turn ends without a goal, it
   switches to "No intent recorded for this turn" / "这一轮还没有写下意图" with a neutral
-  explanation and the same secondary action; the minutes promise never appears there. The dock
-  note repeats the full waiting or after-turn sentence below the strip. While loading, a CSS-only
+  explanation and the same secondary action; neither state promises a draft within minutes. The dock
+  text shows "The AI's understanding will appear here once it drafts one" / "AI 理解任务后会写在这里" while waiting,
+  and its note repeats the full waiting or after-turn sentence below the strip. While loading, a CSS-only
   spinner is hidden from assistive technology.
 - **Accessibility and theme.** Native buttons, details, selects, radios, and textareas are used.
   Focus stays visible; opening a topic moves focus to the approach region; editors receive focus;
@@ -577,16 +596,16 @@ plugin screenshots were removed from the repository when the 2.0.0 interface rep
 
 ### Install and inspect
 
-The current release is `dsh-myintent@3.0.0`. It adds the direction, feedback, and v2 behavior
-described above. Installation checks below are run only against a candidate built from the
-verified commit.
+The current release is `dsh-myintent@3.1.0`. It adds the conditional first-draft reminder and the
+honest waiting copy described above while keeping the 3.0.0 direction, feedback, and v2 behavior.
+Installation checks below are run only against a candidate built from the verified commit.
 
-Use a recoverable profile for any trial. Install 3.0.0 with
-`dsh plugin --profile <profile> add dsh-myintent@3.0.0`. To upgrade from `dsh-myintent` 2.0.0,
-install 3.0.0 in the same profile; saved records remain readable. To upgrade from
+Use a recoverable profile for any trial. Install 3.1.0 with
+`dsh plugin --profile <profile> add dsh-myintent@3.1.0`. To upgrade from `dsh-myintent` 3.0.0 or earlier,
+install 3.1.0 in the same profile; saved records remain readable. To upgrade from
 `dsh-intent-router` 1.x, remove the old package first
 (`dsh plugin --profile <profile> remove dsh-intent-router`), then install
-`dsh-myintent@3.0.0`. No batch migration, record rewriting, or per-conversation feature switch is
+`dsh-myintent@3.1.0`. No batch migration, record rewriting, or per-conversation feature switch is
 required. Do not install both package names together.
 
 **Uninstalling the plugin is not the same as rolling back a conversation:** uninstalling stops
@@ -599,16 +618,16 @@ on npm and in GitHub Releases as history; they predate the 3.0.0 direction featu
 overwritten. Do not edit profile files by hand or copy plugin files into DSH.
 
 1. Use a DSH profile you can restore. Confirm DSH satisfies the manifest range
-   (`^0.3.0-rc.2`; 3.0.0 package installation was checked on `0.3.0-rc.4`, earlier releases on `0.3.0-rc.3`) and record the
+   (`^0.3.0-rc.5`; 3.1.0 is verified on `0.3.0-rc.5`, earlier releases on `0.3.0-rc.4` and `0.3.0-rc.3`) and record the
    disable/uninstall path.
 2. Load only the artifact prepared and verified for that trial. Confirm the command exits 0, the
    profile dependency and bundle layer name `dsh-myintent` are present, and the installed
-   package version matches the requested release (`3.0.0`).
+   package version matches the requested release (`3.1.0`).
 3. Open a **new** conversation. Check:
-   - without a session the dock keeps its disabled guidance and during loading it keeps the
-     loading copy; with a first message and no goal it shows "AI will share its understanding
-     within minutes" / "AI 将在数分钟内写出对你的理解" together with the full waiting note
-     only while the turn is actually running, then switches to "No intent recorded for this
+    - without a session the dock keeps its disabled guidance and during loading it keeps the
+      loading copy; with a first message and no goal it shows "The AI's understanding will appear
+      here once it drafts one" / "AI 理解任务后会写在这里" together with the full waiting note
+      only while the turn is actually running, then switches to "No intent recorded for this
      turn" / "这一轮还没有写下意图" with the neutral quiet note once the turn ends;
    - the dock shows the fixed intent label and source, a single-line summary at real width with its
      full text still available, a separate pending marker, the wide or short entry label, and the
@@ -626,7 +645,7 @@ overwritten. Do not edit profile files by hand or copy plugin files into DSH.
     greetings create no goal, existing goals are not overwritten, and a correction reaches the
     next main-agent step and is acknowledged; undo affects only the selected item and content
     changes invalidate old checks. A greeting whose turn ends with no goal must replace the
-    minutes promise with the neutral after-turn copy. Use only fictional inputs and keep model
+    waiting note with the neutral after-turn copy. Use only fictional inputs and keep model
     calls within the approved route, account, count, and cost scope.
 5. Stop or uninstall the plugin; confirm the dock, pane, command, and tool are gone, no new
    prompt hint remains, and existing sessions stay usable with their records intact.
@@ -645,6 +664,7 @@ node --check src/contract.js
 node --check src/projection.js
 node --check src/commands.js
 node --check src/tool.js
+node --check src/reminder.js
 node --check scripts/release.mjs
 node --test test/contract.test.js test/projection.test.js test/bridge.test.js test/bundle.test.js
 node --test test/release.test.js
@@ -698,11 +718,11 @@ Do not run paid model evaluations as part of a plugin check.
 
 ## Compatibility and coexistence
 
-- **DSH version.** Manifest engine is `^0.3.0-rc.2`; 3.0.0 package installation was checked on `0.3.0-rc.4`, and earlier
-  releases were checked on `0.3.0-rc.3`; see [Release status](#release-status). The 3.0.0 range
-  stays unchanged. If the installed host rejects the version or a required service (`sessionProjections`,
-  `commands`, `tools`) is missing, the plugin should not be forced; check the host version and
-  dependency declarations instead.
+- **DSH version.** Manifest engine is `^0.3.0-rc.5`; 3.1.0 is verified on `0.3.0-rc.5`, 3.0.0
+  package installation was checked on `0.3.0-rc.4`, and earlier releases on `0.3.0-rc.3`; see
+  [Release status](#release-status). If the installed host rejects the version or a required
+  service (`sessionProjections`, `commands`, `tools`, `systemPrompt`) is missing, the plugin should
+  not be forced; check the host version and dependency declarations instead.
 - **Record formats and downgrade.** Records without direction stay in v1, including all records
   written by 2.0.0 and earlier. The first accepted report switches later records to v2
   and v1 writes are refused thereafter. The cache version change only invalidates cached views;

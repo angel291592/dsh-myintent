@@ -201,12 +201,12 @@ function createClientRuntime(options = {}) {
 test('manifest, patch, exports, files and icon form a local DSH bundle', () => {
   const pkg = JSON.parse(read('package.json'))
   assert.equal(pkg.name, 'dsh-myintent')
-  assert.equal(pkg.version, '3.0.0')
+  assert.equal(pkg.version, '3.1.0')
   assert.equal(Object.hasOwn(pkg, 'private'), false)
   assert.equal(pkg.type, 'module')
   assert.equal(pkg.license, 'MIT')
   assert.deepEqual(pkg.repository, { type: 'git', url: 'git+https://github.com/angel291592/dsh-myintent.git' })
-  assert.equal(pkg.engines.dsh, '^0.3.0-rc.2')
+  assert.equal(pkg.engines.dsh, '^0.3.0-rc.5')
   assert.equal(pkg.description, 'See the key decisions and actions AI records, steer the work, and check what remains unverified.')
   assert.equal(pkg.dependencies, undefined)
   assert.equal(pkg.peerDependencies, undefined)
@@ -221,7 +221,7 @@ test('manifest, patch, exports, files and icon form a local DSH bundle', () => {
   assert.deepEqual(pkg.dsh.client.inject, ['@deepseek-ai/dsh-client-ui-conversation'])
   const expectedFiles = ['index.js', 'client.js', 'src', 'cordis.patch.yml', 'locale/*.json', 'icon.svg']
   assert.deepEqual(pkg.files, expectedFiles)
-  for (const entry of ['index.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'src/contract.js', 'src/projection.js', 'src/commands.js', 'src/tool.js', 'locale/en.json', 'locale/zh.json']) {
+  for (const entry of ['index.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'src/contract.js', 'src/projection.js', 'src/commands.js', 'src/reminder.js', 'src/tool.js', 'locale/en.json', 'locale/zh.json']) {
     assert.equal(exists(entry), true, entry)
   }
   assert.equal(pkg.files.some(entry => entry.startsWith('docs') || entry.startsWith('evals') || entry.startsWith('test')), false)
@@ -234,7 +234,7 @@ test('manifest, patch, exports, files and icon form a local DSH bundle', () => {
   assert.match(svg, /xmlns="http:\/\/www\.w3\.org\/2000\/svg"/u)
   assert.doesNotMatch(svg, /<script|<style|<image|<text|<foreignObject|on[a-z]+=|href=/iu)
   assert.ok(Buffer.byteLength(svg) < 256 * 1024)
-  assert.equal(read('index.js').includes("inject = ['sessionProjections', 'commands', 'tools']"), true)
+  assert.equal(read('index.js').includes("inject = ['sessionProjections', 'commands', 'tools', 'systemPrompt']"), true)
 })
 
 test('locale resources are bilingual, user-facing only, and icon/detail conventions hold', () => {
@@ -263,13 +263,13 @@ test('locale resources are bilingual, user-facing only, and icon/detail conventi
   assert.equal(npmReadme.includes('**An AI check isn’t your acceptance: the plugin doesn’t run your tests, and important facts still need verification at the source.**'), true)
   assert.equal(npmReadme.includes('npx skills add'), false)
   assert.equal(npmReadme.includes('# dsh-myintent'), true)
-  assert.equal(npmReadme.includes('dsh plugin --profile <profile> add dsh-myintent@3.0.0'), true)
+  assert.equal(npmReadme.includes('dsh plugin --profile <profile> add dsh-myintent@3.1.0'), true)
   assert.equal(npmReadme.includes('dsh plugin --profile <profile> remove dsh-intent-router'), true)
   assert.equal(npmReadme.includes('dsh plugin --profile <配置名> remove dsh-intent-router'), true)
-  assert.equal(npmReadme.includes('dsh plugin --profile <配置名> add dsh-myintent@3.0.0'), true)
+  assert.equal(npmReadme.includes('dsh plugin --profile <配置名> add dsh-myintent@3.1.0'), true)
   assert.equal(npmReadme.includes('empty.waitingBody'), false)
-  assert.equal(npmReadme.includes('AI将在行动开始的数分钟内输出对你意图的理解'), true)
-  assert.equal(npmReadme.includes('Within a few minutes of the action starting, the AI will output its understanding of your intent'), true)
+  assert.equal(npmReadme.includes('AI开始处理后，会把对任务的理解写在这里并持续更新'), true)
+  assert.equal(npmReadme.includes('Once the AI starts working on the task, its understanding will appear here and keep updating.'), true)
   assert.doesNotMatch(npmReadme, /尚未记录意图|不假装正在总结|No intent recorded yet/u)
   const client = read('client.js')
   assert.doesNotMatch(client, /Intent-Router|dsh-intent-router/u)
@@ -908,8 +908,8 @@ test('client dictionaries carry the exact bilingual onboarding copy and source l
     'empty.draftGuide': ['说清任务后，AI 可以先写一份草稿，你也可以自己写。', 'Once the task is clear, AI can draft a starting point. You can also write your own.'],
     'empty.waitingTitle': ['不用先填，AI 会写出对你的理解', 'No need to fill it in first. AI will write its understanding.'],
     'empty.waitingBody': [
-      'AI将在行动开始的数分钟内输出对你意图的理解，并持续更新，你随时可以加入你的理解用于更好地引领AI',
-      'Within a few minutes of the action starting, the AI will output its understanding of your intent and keep updating it. You can add your understanding at any time to guide the AI better.',
+      'AI开始处理后，会把对任务的理解写在这里并持续更新；如果只是问答、解释或还在澄清，也可能不单独记录。你随时可以补充自己的理解来引导AI。',
+      'Once the AI starts working on the task, its understanding will appear here and keep updating. A pure explanation or a clarifying question may not get its own record. You can add your understanding at any time to guide the AI better.',
     ],
     'empty.unrecordedTitle': ['这一轮还没有写下意图', 'No intent recorded for this turn'],
     'empty.unrecordedBody': [
@@ -917,7 +917,7 @@ test('client dictionaries carry the exact bilingual onboarding copy and source l
       'The AI may still be clarifying, or this turn may not need one. Add your understanding, or ask the AI to draft it.',
     ],
     'empty.addUnderstanding': ['补充我的理解', 'Add my understanding'],
-    'dock.waitingShort': ['AI 将在数分钟内写出对你的理解', 'AI will share its understanding within minutes'],
+    'dock.waitingShort': ['AI 理解任务后会写在这里', "The AI's understanding will appear here once it drafts one"],
     'dock.unrecordedShort': ['这一轮还没有写下意图', 'No intent recorded for this turn'],
     fixedSummary: ['当前理解', 'Current understanding'],
     'value.title': ['别只点「继续」。先看清 AI 理解了什么。', 'Don’t just click Continue. See what the AI understood.'],
@@ -930,16 +930,17 @@ test('client dictionaries carry the exact bilingual onboarding copy and source l
     assert.equal(zh[key], zhText, `zh.${key}`)
     assert.equal(en[key], enText, `en.${key}`)
   }
-  // The old waiting/gap wording is gone; the Chinese waiting sentence is exact, including its spacing and ending.
+  // The old time-promise and gap wording is gone; the waiting copy is honest and exact in both languages.
   for (const removed of ['empty.noUnderstanding', 'empty.gapHint', 'dock.notRecorded']) {
     assert.equal(Object.hasOwn(zh, removed), false, `zh.${removed}`)
     assert.equal(Object.hasOwn(en, removed), false, `en.${removed}`)
   }
-  assert.equal(zh['empty.waitingBody'], 'AI将在行动开始的数分钟内输出对你意图的理解，并持续更新，你随时可以加入你的理解用于更好地引领AI')
-  assert.equal(zh['empty.waitingBody'].startsWith('AI将'), true)
-  assert.equal(zh['empty.waitingBody'].endsWith('引领AI'), true)
+  assert.equal(zh['empty.waitingBody'], 'AI开始处理后，会把对任务的理解写在这里并持续更新；如果只是问答、解释或还在澄清，也可能不单独记录。你随时可以补充自己的理解来引导AI。')
+  assert.equal(zh['empty.waitingBody'].startsWith('AI开始处理后'), true)
+  assert.equal(zh['empty.waitingBody'].endsWith('引导AI。'), true)
   assert.equal(zh['empty.waitingBody'].includes(' '), false)
-  assert.equal(zh['empty.waitingBody'].endsWith('。'), false)
+  assert.doesNotMatch(zh['empty.waitingBody'], /分钟|小时/u)
+  assert.doesNotMatch(en['empty.waitingBody'], /minutes?|hours?/iu)
   assert.equal(zh['source.ai'], 'AI 暂定')
   assert.equal(en['source.ai'], 'AI draft')
   assert.equal(zh['source.user'], '你说过')
@@ -1049,7 +1050,7 @@ test('dock renders no-session, loading, unrecorded and AI draft states in both l
       assert.equal(nodeText(requested).includes(forbidden), false, `${locale}: ${forbidden}`)
     }
     assert.doesNotMatch(nodeText(requested), /正在(?:总结|生成|整理)|summari[sz]ing/iu)
-    assert.doesNotMatch(nodeText(requested), /数分钟内|within minutes/iu)
+    assert.doesNotMatch(nodeText(requested), /数分钟|within (?:a few )?minutes|within an hour/iu)
     const requestedChildren = requested.children.map(child => child.props?.className ?? '')
     assert.ok(requestedChildren.findIndex(name => name.includes('ir-dock-note')) > requestedChildren.findIndex(name => name.includes('ir-dock')))
 
@@ -1353,7 +1354,7 @@ test('panel empty state uses honest waiting and after-turn copy, and the value b
     for (const forbidden of [dict['empty.waitingTitle'], dict['empty.waitingBody'], dict['dock.waitingShort']]) {
       assert.equal(nodeText(afterTurn).includes(forbidden), false, `${locale}: ${forbidden}`)
     }
-    assert.doesNotMatch(nodeText(afterTurn), /数分钟内|within minutes/iu)
+    assert.doesNotMatch(nodeText(afterTurn), /数分钟|within (?:a few )?minutes|within an hour/iu)
     const afterButtons = byTag(afterTurn, 'button').filter(node => nodeText(node) === dict['empty.addUnderstanding'])
     assert.equal(afterButtons.length, 1)
     assert.equal(hasClass(afterButtons[0], 'ir-btn-secondary'), true)

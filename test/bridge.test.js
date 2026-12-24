@@ -13,6 +13,11 @@ import {
   withSessionLock,
 } from '../src/commands.js'
 import { TOOL_NAME, registerAlignment } from '../src/tool.js'
+import {
+  DRAFT_REMINDER,
+  DRAFT_REMINDER_SECTION,
+  registerDraftReminder,
+} from '../src/reminder.js'
 import { apply as applyPlugin, inject as hostInject, name as pluginName } from '../index.js'
 
 function createHost(options = {}) {
@@ -45,7 +50,7 @@ function createHost(options = {}) {
     state = project(state, full)
     return full
   }
-  const registry = { commands: [], tools: [], projections: [] }
+  const registry = { commands: [], tools: [], projections: [], sections: [] }
   const subagents = options.subagents === 'missing'
     ? undefined
     : options.subagents === 'throw'
@@ -69,12 +74,28 @@ function createHost(options = {}) {
         registry.tools.push(definition)
         return () => {}
       },
+      get(serviceName, scope) {
+        return serviceName === TOOL_NAME && scope !== undefined ? registry.tools[0] : undefined
+      },
+    },
+    systemPrompt: {
+      getSectionOrder(sectionName) {
+        return { TEAM_POLICY: 600, TOOL_GOAL: 2400 }[sectionName]
+      },
+      section(definition) {
+        registry.sections.push(definition)
+        return () => {
+          const index = registry.sections.indexOf(definition)
+          if (index !== -1) registry.sections.splice(index, 1)
+        }
+      },
     },
     ...(subagents === undefined ? {} : { subagents }),
   }
   const ctx = {
     commands: services.commands,
     tools: services.tools,
+    systemPrompt: services.systemPrompt,
     get(serviceName) {
       return services[serviceName]
     },
@@ -85,6 +106,7 @@ function createHost(options = {}) {
   }
   registerActions(ctx, handle)
   registerAlignment(ctx, handle)
+  registerDraftReminder(ctx, handle)
   const commandDef = registry.commands[0]
   const toolDef = registry.tools[0]
   let commandCounter = 0
@@ -1028,7 +1050,7 @@ function toolDefCheck(host) {
 
 test('index.apply awaits projection registration before exposing command and tool', async () => {
   assert.equal(pluginName, 'dsh-myintent')
-  assert.deepEqual(hostInject, ['sessionProjections', 'commands', 'tools'])
+  assert.deepEqual(hostInject, ['sessionProjections', 'commands', 'tools', 'systemPrompt'])
   const logs = []
   const makeCtx = (missing) => {
     const handle = { stateOf: () => createEmptyState() }
@@ -1046,6 +1068,10 @@ test('index.apply awaits projection registration before exposing command and too
       },
       tools: {
         register() { logs.push('tool'); return () => {} },
+      },
+      systemPrompt: {
+        getSectionOrder() { return 600 },
+        section() { logs.push('reminder'); return () => {} },
       },
     }
     const commands = services.commands
@@ -1069,17 +1095,106 @@ test('index.apply awaits projection registration before exposing command and too
   }
   const ctx = makeCtx()
   await applyPlugin(ctx)
-  assert.deepEqual(logs, ['projection-start', 'projection-done', 'command', 'tool'])
+  assert.deepEqual(logs, ['projection-start', 'projection-done', 'command', 'tool', 'reminder'])
   await applyPlugin(ctx)
-  assert.deepEqual(logs, ['projection-start', 'projection-done', 'command', 'tool'], 'same instance registers once')
+  assert.deepEqual(logs, ['projection-start', 'projection-done', 'command', 'tool', 'reminder'], 'same instance registers once')
   const other = makeCtx()
   await applyPlugin(other)
-  assert.deepEqual(logs, ['projection-start', 'projection-done', 'command', 'tool', 'projection-start', 'projection-done', 'command', 'tool'])
+  assert.deepEqual(logs, ['projection-start', 'projection-done', 'command', 'tool', 'reminder', 'projection-start', 'projection-done', 'command', 'tool', 'reminder'])
   const beforeReload = logs.length
   ctx.dispose()
   await applyPlugin(ctx)
-  assert.deepEqual(logs.slice(beforeReload), ['projection-start', 'projection-done', 'command', 'tool'], 'unload releases the lifetime guard for a clean re-register')
+  assert.deepEqual(logs.slice(beforeReload), ['projection-start', 'projection-done', 'command', 'tool', 'reminder'], 'unload releases the lifetime guard for a clean re-register')
   const missing = makeCtx('tools')
   await assert.rejects(() => applyPlugin(missing), /requires sessionProjections, commands, and tools services/u)
-  assert.deepEqual(logs.slice(beforeReload + 4), [], 'a failed registration exposes no command or tool')
+  assert.deepEqual(logs.slice(beforeReload + 5), [], 'a failed registration exposes no command, tool, or reminder')
+})
+
+test('conditional first-draft reminder follows a root session with no goal yet', async () => {
+  const host = createHost()
+  assert.equal(host.registry.sections.length, 1)
+  const section = host.registry.sections[0]
+  assert.equal(section.name, DRAFT_REMINDER_SECTION)
+  assert.equal(section.order, 602)
+  const context = { session: host.session, scope: { id: 'root' } }
+  assert.equal(section.text(context), DRAFT_REMINDER, 'visible at the first step, before DSH commits the user message to the projection')
+  assert.equal(section.text({ scope: context.scope }), '', 'no session, no reminder')
+  assert.equal(section.text(), '')
+  assert.equal(section.text({ session: { id: 'child', header: { delegationDepth: 1 } }, scope: context.scope }), '', 'subagents are not reminded')
+  assert.equal(section.text({ session: { id: 'root', header: { delegationDepth: 0 } }, scope: context.scope }), DRAFT_REMINDER)
+
+  host.startRequest()
+  assert.equal(section.text(context), DRAFT_REMINDER)
+  assert.match(section.text(context), /call intent_alignment read for the current rev, then call propose once before any other tool call/u)
+  assert.match(section.text(context), /do not postpone it until after reconnaissance, delegation, or edits/u)
+  assert.match(section.text(context), /"action":"propose","baseRev":n,"items":\[\.\.\.\]/u)
+  assert.match(section.text(context), /ignore this reminder and do not create a placeholder goal/u)
+
+  const realGet = host.ctx.tools.get
+  host.ctx.tools.get = () => undefined
+  assert.equal(section.text(context), '', 'the reminder is hidden when the tool is unavailable in scope')
+  host.ctx.tools.get = realGet
+  const result = await host.tool({
+    action: 'propose', baseRev: host.state.rev, items: [{ kind: 'goal', text: '导出方案' }],
+  })
+  assert.equal(result.ok, true)
+  assert.equal(section.text(context), '', 'a recorded goal withdraws the reminder')
+})
+
+test('reminder tolerates missing services, read failures, and unknown newer records', () => {
+  const tool = { name: TOOL_NAME }
+  let disposed = false
+  const makeCtx = (stateOf, options = {}) => {
+    const registered = []
+    const ctx = {
+      tools: options.noToolGet ? {} : { get: () => (options.hidden ? undefined : tool) },
+      get(serviceName) { return serviceName === 'systemPrompt' ? undefined : undefined },
+      effect(run) { return run() },
+    }
+    if (!options.noSystemPrompt) {
+      ctx.systemPrompt = {
+        getSectionOrder(name) { return name === 'TEAM_POLICY' ? 600 : undefined },
+        section(definition) {
+          registered.push(definition)
+          return () => { disposed = true }
+        },
+      }
+    }
+    registerDraftReminder(ctx, { stateOf })
+    return { registered, dispose: () => { disposed = true } }
+  }
+  const throwing = makeCtx(() => { throw new Error('not adopted') })
+  assert.equal(throwing.registered.length, 1)
+  assert.equal(throwing.registered[0].text({ session: {}, scope: {} }), '')
+
+  const incompatible = makeCtx(() => ({ hasRequest: true, incompatible: true, items: [] }))
+  assert.equal(incompatible.registered[0].text({ session: {}, scope: {} }), '')
+
+  const hidden = makeCtx(() => ({ hasRequest: true, items: [] }), { hidden: true })
+  assert.equal(hidden.registered[0].text({ session: {}, scope: {} }), '')
+
+  const fallbackOrder = makeCtx(() => ({ hasRequest: true, items: [] }), { noToolGet: true })
+  assert.equal(fallbackOrder.registered[0].order, 602)
+  assert.equal(fallbackOrder.registered[0].text({ session: {}, scope: {} }), DRAFT_REMINDER)
+
+  const noService = makeCtx(() => ({ hasRequest: true, items: [] }), { noSystemPrompt: true })
+  assert.equal(noService.registered.length, 0)
+
+  let effectDisposer
+  let returnedDisposer
+  const ctx = {
+    tools: { get: () => tool },
+    systemPrompt: {
+      getSectionOrder: () => 600,
+      section() { return () => { effectDisposer = 'section disposed' } },
+    },
+    effect(run) {
+      returnedDisposer = run()
+      return returnedDisposer
+    },
+  }
+  registerDraftReminder(ctx, { stateOf: () => ({ hasRequest: true, items: [] }) })
+  assert.equal(typeof returnedDisposer, 'function')
+  returnedDisposer()
+  assert.equal(effectDisposer, 'section disposed')
 })

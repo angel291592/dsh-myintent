@@ -59,9 +59,13 @@ These are illustrative examples, not real user testimonials or measured experime
 
 ## Install
 
-**MyIntent — Steer AI as it works (3.0.0).** Review the key choices AI records, ask about possible losses, and check what still needs verification. A report may be incomplete; feedback does not block or undo actions. Older versions may miss later records. After using direction highlights or feedback, do not downgrade and continue the same conversation.
+**MyIntent — Steer AI as it works (3.1.0).** Review the key choices AI records, ask about possible losses, and check what still needs verification. A report may be incomplete; feedback does not block or undo actions. Older versions may miss later records. After using direction highlights or feedback, do not downgrade and continue the same conversation.
 
-**MyIntent · AI 方向盘（3.0.0）。** 查看 AI 记录的关键选择，追问可能的损失，核对还有什么没验证。记录可能不全，反馈不会拦截或撤销操作。旧版可能看不到后续记录；使用过方向提醒或反馈后，请不要降级后继续同一对话。
+**MyIntent · AI 方向盘（3.1.0）。** 查看 AI 记录的关键选择，追问可能的损失，核对还有什么没验证。记录可能不全，反馈不会拦截或撤销操作。旧版可能看不到后续记录；使用过方向提醒或反馈后，请不要降级后继续同一对话。
+
+**3.1.0** targets DSH `^0.3.0-rc.5` and adds a conditional first-draft reminder. While a root session has no goal yet—including the first step before DSH commits the user message to the projection—DSH's normal system-prompt assembly carries one short section asking the model to `read` and `propose` before other tools; it withdraws when a goal exists, is hidden for subagents or when the tool is unavailable, and adds no tool blocking, event type, timer, wake-up, or extra model request. The waiting note no longer promises output “within minutes”; it explains that the AI writes its understanding after it starts, and that pure explanations or clarifying questions may not get a record. Existing 3.0.0 direction records, permissions, and session formats are unchanged.
+
+**3.1.0** 面向 DSH `^0.3.0-rc.5`，新增条件首稿提醒：只要主会话还没有目标——包括首条用户消息尚未进入投影的第一步——DSH 正常的系统提示装配就会多一段简短提醒，请模型在调用其他工具前先 `read`、再 `propose`；有目标后自动撤回，子代理或当前范围看不到工具时不出现，不阻塞工具、不新增事件类型、定时器或唤醒，也不增加模型请求或轮次。等待说明不再承诺「数分钟内」写出，而是如实说明 AI 开始处理后会把理解写在这里，纯解释或澄清可能不单独记录。3.0.0 的方向记录、权限边界与会话格式均不变。
 
 **3.0.0** adds an approach separate from your requirements: see what the AI plans or reports doing, compare an alternative, send feedback, follow delivery and the response, and check whether earlier evidence still applies. Resolve the current direction in the same session without flooding the pane with a full activity log.
 
@@ -81,16 +85,16 @@ goal and you have not yet added your own history; empty history is not shown.
 
 **2.0.0** 在 AI 动笔前给出清楚的等待说明：AI 正在回答首条请求、尚未写下意图时，面板显示「不用先填，AI 会写出对你的理解」，并说明 AI 将在行动开始的数分钟内输出对意图的理解并持续更新。一轮结束仍无目标时（问候、纯解释，或反过来等你澄清），承诺立即消失，改为「这一轮还没有写下意图」。输入区文字条只在运行中显示简短等待句，随后显示中性的回合后说明。面板重做为以「当前理解」为唯一大焦点的版式：标题栏保留紧凑摘要，提问模式更安静，回执用文字、圆点和状态色边共同表示状态，并尊重减少动态效果的系统设置；颜色只来自宿主主题。引导价值说明只在已有 AI 目标且你还没有补充自己的历史时出现；空历史不再显示。
 
-Install `dsh-myintent@3.0.0` in a recoverable profile. Coming from `dsh-myintent` 2.0.0 or `dsh-intent-router` 1.x?
+Install `dsh-myintent@3.1.0` in a recoverable profile. Coming from `dsh-myintent` 3.0.0 or earlier?
 Remove the old package first, then install the new one:
 if `dsh-intent-router` is present, run `dsh plugin --profile <profile> remove dsh-intent-router`, then
-`dsh plugin --profile <profile> add dsh-myintent@3.0.0`. Saved records remain readable; the first
+`dsh plugin --profile <profile> add dsh-myintent@3.1.0`. Saved records remain readable; the first
 direction record switches later records to a newer format. Test an older version only in a new
 conversation or one with old-format records only; do not downgrade a conversation after using direction features.
 
-请在可恢复的配置中安装 `dsh-myintent@3.0.0`。从 `dsh-myintent` 2.0.0 或 `dsh-intent-router` 1.x 升级时，
+请在可恢复的配置中安装 `dsh-myintent@3.1.0`。从 `dsh-myintent` 3.0.0 或更早版本升级时，
 若装有 `dsh-intent-router`，先用 `dsh plugin --profile <配置名> remove dsh-intent-router` 移除旧包，
-再运行 `dsh plugin --profile <配置名> add dsh-myintent@3.0.0`。已保存的记录仍可读取；首次写入方向记录后，
+再运行 `dsh plugin --profile <配置名> add dsh-myintent@3.1.0`。已保存的记录仍可读取；首次写入方向记录后，
 后续记录使用新格式。要试用旧版，请用新对话或确认只有旧格式记录的对话；使用过方向功能后，不要降级续写同一对话。
 
 [npm](https://www.npmjs.com/package/dsh-myintent) · [GitHub Releases](https://github.com/angel291592/dsh-myintent/releases) · [Verification by version / 各版本实测](dsh-plugin.md)

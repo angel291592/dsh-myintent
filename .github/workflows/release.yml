@@ -115,6 +115,7 @@ jobs:
           node --check src/projection.js
           node --check src/commands.js
           node --check src/tool.js
+          node --check src/reminder.js
           node --check scripts/release.mjs
           node --test test/contract.test.js test/projection.test.js test/bridge.test.js test/bundle.test.js test/release.test.js
 
