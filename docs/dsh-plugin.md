@@ -446,7 +446,17 @@ registry verification, and GitHub Release publication.
   request obeys the reminder. Subagent exclusion and unavailable-tool behavior are covered by the
   offline fake-host tests, not a live subagent run. Rendered desktop pixels, keyboard and
   screen-reader behavior of the changed copy were not re-verified in a live window; client tests
-  establish copy and structure only. The daily desktop profile was not modified by these checks.
+  establish copy and structure only. Those checks did not modify the daily desktop profile.
+- **Daily desktop profile, updated after verification.** The running desktop profile was then moved
+  from 3.0.0 to the published 3.1.0 through the official plugin manager (remove, then install; both
+  reported `applied`). The profile dependency and installed manifest name `3.1.0` with
+  `engines.dsh = ^0.3.0-rc.5`; `client.js` SHA-256
+  `f605bdb96ee5e93ba4f2a559d19dbaeab46222824b1668686a492511b4ccf568` matches the public artifact,
+  and `src/reminder.js` is present. In a live desktop session with no goal yet, the next model step
+  received the conditional reminder; the model called `intent_alignment` `read` then `propose`, and
+  the projection then held nine AI-authored items. After the goal existed, DSH recorded “The
+  earlier instructions from myintent:first-draft-reminder no longer apply.” This is one local live
+  observation, not a guarantee for every model or request.
 
 Historical record for 3.0.0 and earlier follows. **3.0.0 was published on 2026-12-21.** npm
 `latest` was then `dsh-myintent@3.0.0`, and the public,
