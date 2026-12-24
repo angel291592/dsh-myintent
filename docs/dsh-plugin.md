@@ -396,8 +396,61 @@ old session is written when no main session is on screen.
 
 ### Release status
 
-**Published 3.0.0 — 2026-12-21.** npm `latest` is `dsh-myintent@3.0.0`, and the public,
-non-draft, non-prerelease GitHub Release is [dsh-myintent@3.0.0](https://github.com/angel291592/dsh-myintent/releases/tag/dsh-myintent%403.0.0).
+**Published 3.1.0 — 2026-12-24.** npm `latest` is `dsh-myintent@3.1.0`, and the public,
+non-draft, non-prerelease, latest GitHub Release is [dsh-myintent@3.1.0](https://github.com/angel291592/dsh-myintent/releases/tag/dsh-myintent%403.1.0).
+The annotated tag object `b6c6539272c5945c5e9779e7fa4a7c07e37578ad` peels to commit
+`fc78df2e61e987a29d4afbb6d3a4a38b6106c544`. [CI run 51498301358](https://github.com/angel291592/dsh-myintent/actions/runs/51498301358)
+passed offline-gate on that full commit, and [release run 51498429848](https://github.com/angel291592/dsh-myintent/actions/runs/51498429848)
+completed attempt 1 with every step successful, including raw-blob build, npm Trusted Publishing,
+registry verification, and GitHub Release publication.
+
+- **Published artifact and provenance.** npm reports 14 files; the downloaded tarball is 70,642
+  bytes with SHA-256 `056881d13795cb51c378519ba5c166f5c4b54bcd2f792ed10a8a89e81f45500f`, SHA-1
+  `91f6e5af17b23b49a8f69865b9d57c89e1d418a3`, and integrity
+  `sha512-KXkL+HeJegRF8is0x7xZLCwMQlvO+ywy8h5hiiNahkaLS7qAzdTrpJaD3kkDucuaY1L2Xf1LJ8f/dztYJtAOcA==`.
+  The GitHub Release asset has the same name, size (70,642 bytes), and SHA-256 digest. npm names
+  `GitHub Actions` as the OIDC publisher; the SLSA provenance names repository
+  `angel291592/dsh-myintent`, workflow `.github/workflows/release.yml`, ref
+  `refs/tags/dsh-myintent@3.1.0`, and commit `fc78df2e61e987a29d4afbb6d3a4a38b6106c544`. The tag
+  content digest is `d19c21e564a0e230d7e82e5d12167c0d11005e0e090f54e5d72a8b1ccef5d4c0`.
+- **Fresh installation from the public registry.** A new process-local DSH `0.3.0-rc.5` profile
+  installed `dsh-myintent@3.1.0` from npm with the official `dsh plugin` CLI. The manifest showed
+  version `3.1.0`, `engines.dsh = ^0.3.0-rc.5`, and 14 files; `client.js` had SHA-256
+  `f605bdb96ee5e93ba4f2a559d19dbaeab46222824b1668686a492511b4ccf568`, `src/reminder.js` was present,
+  and the composed configuration included the `dsh-myintent` layer. Removal succeeded and the
+  package directory, manifest dependency, and composed layer were gone. No daily profile was
+  modified by this check.
+- **3.1.0 build and offline verification.** On Windows, the candidate passed eight runtime/helper
+  syntax checks, all five Node suites (**103/103**), the Python self-test, frontmatter,
+  documentation checks, and `git diff --check`. `scripts/release.mjs build` from `fc78df2`
+  reproduced the published tarball identity above.
+- **Real-model spot checks and their limits.** Three runs on the final candidate used DSH
+  `0.3.0-rc.5` in an isolated headless test home/profile and a currently configured
+  `deepseek-v4.1-flash` route. An earlier trial caught a timing issue: DSH assembles the system
+  prompt before committing the new user message to the projection, so a reminder gated on an
+  already-projected request was absent on the first step. The section was corrected to cover root
+  sessions with no goal yet (subagents excluded) and re-tested:
+  - A clear Chinese text-deliverable request first called `intent_alignment` `read`, then
+    `propose` on step 2 before any other tool, then verified with `read` and `check`; the
+    projection held seven AI-authored items. The first system message contained
+    `myintent:first-draft-reminder` at order 602; after the goal existed, DSH recorded the
+    withdrawal notice “The earlier instructions from myintent:first-draft-reminder no longer apply.”
+  - A greeting produced no tool calls and a normal reply; its projection kept zero items and
+    created no placeholder goal.
+  - A file-deliverable request again called `intent_alignment` `read` and `propose` before `read`,
+    `glob`, and `apply_patch`. Those ordinary tools completed normally, `notice.md` was created and
+    read back, and `sample.txt` stayed intact; the projection held a seven-item AI draft and two
+    AI-reported checks.
+
+  These are single-run observations on one configured route, not a guarantee that every model or
+  request obeys the reminder. Subagent exclusion and unavailable-tool behavior are covered by the
+  offline fake-host tests, not a live subagent run. Rendered desktop pixels, keyboard and
+  screen-reader behavior of the changed copy were not re-verified in a live window; client tests
+  establish copy and structure only. The daily desktop profile was not modified by these checks.
+
+Historical record for 3.0.0 and earlier follows. **3.0.0 was published on 2026-12-21.** npm
+`latest` was then `dsh-myintent@3.0.0`, and the public,
+non-draft, non-prerelease GitHub Release was [dsh-myintent@3.0.0](https://github.com/angel291592/dsh-myintent/releases/tag/dsh-myintent%403.0.0).
 The annotated tag object `48452446bfe0775595f739cc6640b29555099a15` peels to commit
 `0cc88ef6bc827823278a763fa01c994be617cb96`. The [CI run](https://github.com/angel291592/dsh-myintent/actions/runs/50763889101)
 and [release run](https://github.com/angel291592/dsh-myintent/actions/runs/50764100927) both
