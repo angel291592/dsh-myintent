@@ -452,23 +452,40 @@ plugin-manager interfaces:
 
 ### Release status
 
-**3.3.0 candidate — verified on DSH 0.4.0-rc.1; publication pending.** Candidate commit
-`27dd9e981a3449950ccec8086e2a5024d1be5de7` adds automatic updates and refreshed support-card copy.
-The [CI offline gate](https://github.com/angel291592/dsh-myintent/actions/runs/52094266766) passed
-on that full commit. The five pre-release Node test files passed **124/124** (including 16 updater
-cases and the registered plugin-entry test), the release-helper checks passed **5/5**, and the
-offline documentation and metadata checks passed. The candidate tarball built as 16 files and
-80,797 bytes, SHA-256
-`234449eb61a7a5bdbc1f6def0320986cfe7072fca70110c341ef036a8bccdf17`, content digest
-`cea9af43b74d6dd9e13cd5e76df6f45cf8a4cc548a7f1c8667c530dfe66e9fbe`. The official DSH
-0.4.0-rc.1 CLI installed it into a fresh isolated profile and reported version `3.3.0`, engine
-range `^0.3.0-rc.5 || ^0.4.0-rc.1`, 16 files, and `client.js` SHA-256
-`f0c5d4188627d970295c92c545f23d9c4ecdd3a679294ce29664aea5342c1fbf`. In a real browser trial the
-settings card defaulted to on, switching off persisted across a reload, switching on saved, and the
-new support-card copy appeared. A real replacement by a newer stable version could not yet be
-observed because 3.3.0 is the newest stable; scope and evidence are recorded in the
-[3.3.0 release notes](releases/dsh-myintent@3.3.0.md). Publication results are appended here after
-npm and GitHub succeed.
+**Published 3.3.0 — 2026-12-27.** npm `latest` is `dsh-myintent@3.3.0`, and the public, non-draft,
+non-prerelease, latest GitHub Release is
+[dsh-myintent@3.3.0](https://github.com/angel291592/dsh-myintent/releases/tag/dsh-myintent%403.3.0).
+The annotated tag object `33dcae7dbb2fb4196d74600fc3645d6d6288222d` peels to commit
+`9582464acc2de7bc35a65f57ad150a016173eeb5`. [CI run 52094601966](https://github.com/angel291592/dsh-myintent/actions/runs/52094601966)
+passed offline-gate on that full commit, and [release run 52094723408](https://github.com/angel291592/dsh-myintent/actions/runs/52094723408)
+completed attempt 1 with every step successful, including raw-blob build, npm Trusted Publishing,
+registry verification, and GitHub Release publication.
+
+- **Published artifact and provenance.** npm reports 16 files; the downloaded public tarball is
+  80,797 bytes with SHA-256
+  `234449eb61a7a5bdbc1f6def0320986cfe7072fca70110c341ef036a8bccdf17`, SHA-1
+  `c69fb6f320e9e60f6b58dc54c6da835f3483ac74`, and integrity
+  `sha512-8JbS+6OKOrOUDLn6HGIav+0K7nZ7O7z3Bcp+416i9xGTXNyTbs+tpjLwWaFc47ATko37WyaLAye1UHsHKnxoQA==`.
+  The GitHub Release asset has the same name, size, and SHA-256 digest. npm names `GitHub Actions`
+  (`npm-oidc-no-reply@github.com`) as the publisher; the SLSA provenance names repository
+  `angel291592/dsh-myintent`, workflow `.github/workflows/release.yml`, ref
+  `refs/tags/dsh-myintent@3.3.0`, and commit `9582464`. The tag content digest is
+  `cea9af43b74d6dd9e13cd5e76df6f45cf8a4cc548a7f1c8667c530dfe66e9fbe`.
+- **Candidate tests and isolated official-CLI installation.** The packaged candidate is commit
+  `27dd9e981a3449950ccec8086e2a5024d1be5de7`; the final tagged commit adds documentation and
+  release records only, and rebuilding its tarball reproduced the same 16-file, 80,797-byte digest.
+  Ten runtime/helper syntax checks, all five pre-release Node suites (**124/124**, including 16
+  updater cases and the registered plugin-entry test), the release-helper checks (**5/5**), the
+  Python self-test, documentation and front-matter gates, and `git diff --check` passed. The
+  official DSH `0.4.0-rc.1` CLI installed both the candidate tarball and the public npm package
+  into fresh process-local profiles: the manifest reported `3.3.0`, engine range
+  `^0.3.0-rc.5 || ^0.4.0-rc.1`, 16 files, and `client.js` SHA-256
+  `f0c5d4188627d970295c92c545f23d9c4ecdd3a679294ce29664aea5342c1fbf`. In a real browser trial the
+  settings card defaulted to on, switching off persisted across a reload, switching on saved, and
+  the new support-card copy appeared. A real replacement by a newer stable version could not yet
+  be observed because 3.3.0 is the newest stable; the deterministic plugin-manager tests cover that
+  path, and the next stable release will exercise it in the background. Full details are in the
+  [3.3.0 release notes](releases/dsh-myintent@3.3.0.md).
 
 **Published 3.2.0 — 2026-12-27.** npm `latest` is `dsh-myintent@3.2.0`, and the public, non-draft,
 non-prerelease, latest GitHub Release is
