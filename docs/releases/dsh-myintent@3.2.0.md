@@ -14,6 +14,8 @@ dsh plugin --profile <profile> add dsh-myintent@3.2.0
 
 From 3.1.0, saved records and their format are unchanged. From 3.0.0 or earlier, previously saved records remain readable; no batch migration is needed. After using direction highlights or feedback in a conversation, do not downgrade and continue that same conversation; older versions may miss later records. See the [plugin guide](https://github.com/angel291592/dsh-myintent/blob/main/docs/dsh-plugin.md) for recovery details.
 
+**Verification.** The 14-file candidate passed 109 offline tests, syntax and documentation checks, and an isolated official DSH `0.4.0-rc.1` CLI install/remove cycle. A rendered Chinese desktop browser check confirmed the first-use card, GitHub link attributes, keyboard focus trap, Escape/“Got it”/backdrop dismissal, reload persistence, and opening the intent panel afterward. Screen-reader audio and real mobile devices were not tested.
+
 [npm](https://www.npmjs.com/package/dsh-myintent/v/3.2.0) · [All releases](https://github.com/angel291592/dsh-myintent/releases)
 
 ---
@@ -31,5 +33,7 @@ dsh plugin --profile <配置名> add dsh-myintent@3.2.0
 ```
 
 从 3.1.0 升级时，已保存的记录及其格式都不变。从 3.0.0 或更早版本升级时，已有记录仍可读取，不需要批量迁移；旧版可能看不到后续记录，在一段对话里使用过方向提醒或反馈后，请不要降级后继续同一对话。恢复办法见[插件说明](https://github.com/angel291592/dsh-myintent/blob/main/docs/dsh-plugin.md)。
+
+**验证。** 这份 14 文件的候选包通过了 109 项离线测试、语法与文档检查，并在隔离的官方 DSH `0.4.0-rc.1` 命令行环境中完成安装和移除。中文桌面真实浏览器检查确认了首次感谢卡、GitHub 链接属性、键盘焦点圈定、Escape／「知道了」／点背景关闭、刷新后不再显示，以及关闭后正常打开意图面板。未测试读屏播报与真实手机。
 
 [npm](https://www.npmjs.com/package/dsh-myintent/v/3.2.0) · [全部版本](https://github.com/angel291592/dsh-myintent/releases)
