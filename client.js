@@ -118,11 +118,19 @@ window.__ModuleLoader__.load({
       'route.collapse': '收起这条提醒',
       'route.savedOnly': '已记入要求，AI 还未收到',
       subtitle: '看清 AI 理解的目标和边界，随时纠正并核对结果',
-      'welcome.title': '觉得 MyIntent 有用？',
-      'welcome.body': '欢迎到 GitHub 给项目点个 Star，让更多人发现它。',
-      'welcome.star': '去 GitHub 点 Star',
-      'welcome.later': '知道了',
+      'welcome.title': '希望得到您的支持',
+      'welcome.body': '您的支持能让创作者持续优化这个插件。欢迎到 GitHub 点个星，只需一小会儿。',
+      'welcome.star': '去 GitHub 点星',
+      'welcome.later': '以后再说',
       'welcome.close': '关闭',
+      'autoUpdate.title': '自动更新',
+      'autoUpdate.toggle': '自动保持这个插件为最新版本',
+      'autoUpdate.help': 'DSH 启动后不久检查一次新版本，之后每 6 小时检查一次；发现新版本会在后台通过插件管理器安装。部分更新立即生效，其余在重启 DSH 后完成。关闭后可在「插件」页手动更新。',
+      'autoUpdate.loading': '正在读取设置…',
+      'autoUpdate.unavailable': '暂时无法读取自动更新设置。',
+      'autoUpdate.saving': '正在保存…',
+      'autoUpdate.saved': '已保存，设置已生效。',
+      'autoUpdate.failed': '保存失败，请稍后重试。',
       modeGroup: '提问模式',
       'mode.deep': '深问',
       'mode.balance': '平衡',
@@ -384,11 +392,19 @@ window.__ModuleLoader__.load({
       'route.collapse': 'Collapse this reminder',
       'route.savedOnly': 'Saved as a requirement. Not delivered yet.',
       subtitle: 'See the goal and boundaries the AI understands, correct them, and check the result.',
-      'welcome.title': 'Finding MyIntent useful?',
-      'welcome.body': 'Give the project a star on GitHub to help more people discover it.',
+      'welcome.title': 'We’d appreciate your support',
+      'welcome.body': 'Your support helps the creator keep improving this plugin. Please consider starring it on GitHub—it only takes a moment.',
       'welcome.star': 'Star on GitHub',
-      'welcome.later': 'Got it',
+      'welcome.later': 'Maybe later',
       'welcome.close': 'Close',
+      'autoUpdate.title': 'Automatic updates',
+      'autoUpdate.toggle': 'Keep this plugin up to date automatically',
+      'autoUpdate.help': 'Checks for a newer version shortly after DSH starts and every 6 hours, then installs it through the plugin manager. Some updates apply right away; others finish after you restart DSH. Turn this off to update manually from the Plugins page.',
+      'autoUpdate.loading': 'Reading settings…',
+      'autoUpdate.unavailable': 'Automatic update settings are not available right now.',
+      'autoUpdate.saving': 'Saving…',
+      'autoUpdate.saved': 'Saved. This setting is now active.',
+      'autoUpdate.failed': 'Could not save. Please try again.',
       modeGroup: 'Questioning mode',
       'mode.deep': 'Deep ask',
       'mode.balance': 'Balanced',
@@ -2747,6 +2763,131 @@ window.__ModuleLoader__.load({
         : overlay
     }
 
+    const SETTINGS_CSS = `
+      .ir-settings {container-type:inline-size;display:grid;gap:12px;min-width:0;max-width:640px;color:var(--dsw-alias-label-primary,inherit);font:inherit;font-size:14px;line-height:1.5}
+      .ir-settings *,.ir-settings *::before {box-sizing:border-box}
+      .ir-settings-title {margin:0;font-size:16px;line-height:24px;font-weight:600;overflow-wrap:anywhere}
+      .ir-settings-card {display:flex;align-items:flex-start;justify-content:space-between;gap:20px;min-width:0;padding:16px 18px;border:1px solid var(--dsw-alias-border-l2,rgba(128,128,128,.28));border-radius:12px;background:var(--dsw-alias-card-fill,transparent);transition:border-color .15s ease-out,opacity .15s ease-out}
+      .ir-settings-card:not(.is-disabled):hover {border-color:var(--dsw-alias-border-l3,rgba(128,128,128,.45))}
+      .ir-settings-card.is-disabled {opacity:.72}
+      .ir-settings-copy {flex:1 1 auto;display:grid;gap:4px;min-width:0}
+      .ir-settings-toggle {font-weight:600;cursor:pointer;overflow-wrap:anywhere}
+      .ir-settings-card.is-disabled .ir-settings-toggle {cursor:default}
+      .ir-settings-help {margin:0;color:var(--dsw-alias-label-secondary,inherit);font-size:13px;line-height:20px;overflow-wrap:anywhere;text-wrap:pretty}
+      .ir-settings-control {flex:none;display:inline-flex;align-items:center;justify-content:center;min-width:32px;min-height:32px;margin:-4px -4px 0 0;cursor:pointer}
+      .ir-settings-card.is-disabled .ir-settings-control {cursor:not-allowed}
+      .ir-settings-input {box-sizing:border-box;width:18px;height:18px;margin:0;accent-color:var(--dsw-alias-brand-primary,#4d6bfe);cursor:inherit}
+      .ir-settings-input:disabled {cursor:not-allowed}
+      .ir-settings-input:focus-visible {outline:2px solid var(--dsw-alias-state-business-primary,#4d6bfe);outline-offset:3px;border-radius:4px}
+      .ir-settings-status {margin:0;font-size:13px;line-height:20px;color:var(--dsw-alias-label-secondary,inherit)}
+      .ir-settings-status.is-success {color:var(--dsw-alias-state-success-primary,inherit)}
+      .ir-settings-status.is-error {color:var(--dsw-alias-state-error-primary,#c43c3c)}
+      @container (max-width:360px) {.ir-settings-card {gap:12px;padding:14px}}
+      @media (prefers-reduced-motion:reduce) {.ir-settings-card {transition:none}}
+    `
+
+    function IntentSettings({ t, view, form }) {
+      const readSnapshot = () => {
+        try {
+          return typeof form?.getSnapshot === 'function' ? form.getSnapshot() : undefined
+        } catch {
+          return undefined
+        }
+      }
+      const [snapshot, setSnapshot] = useState(readSnapshot)
+      const [busy, setBusy] = useState(false)
+      const [notice, setNotice] = useState(null)
+      const titleId = useId()
+      const toggleId = useId()
+      const helpId = useId()
+
+      useEffect(() => {
+        if (view !== 'page' || !form || typeof form.getSnapshot !== 'function' || typeof form.subscribe !== 'function') return undefined
+        let active = true
+        const sync = () => {
+          if (active) setSnapshot(readSnapshot())
+        }
+        sync()
+        let unsubscribe
+        try {
+          unsubscribe = form.subscribe(sync)
+        } catch {
+          return undefined
+        }
+        return () => {
+          active = false
+          if (typeof unsubscribe === 'function') unsubscribe()
+        }
+      }, [form, view])
+
+      if (view !== 'page') return null
+      const ready = snapshot?.status === 'ready'
+      const writable = ready && snapshot?.writable === true
+      const checked = snapshot?.value?.autoUpdate !== false
+      const disabled = !ready || !writable || busy || !form
+
+      const onToggle = async (event) => {
+        const next = event.target.checked === true
+        if (!form || typeof form.mutate !== 'function' || disabled) return
+        setNotice(null)
+        setBusy(true)
+        try {
+          const current = readSnapshot()
+          if (!current || current.status !== 'ready' || current.writable !== true || !Number.isSafeInteger(current.revision)) {
+            setNotice('failed')
+            return
+          }
+          const saved = await form.mutate([{ op: 'set', path: ['autoUpdate'], value: next }], current.revision)
+          setNotice(saved === true ? 'saved' : 'failed')
+        } catch {
+          setNotice('failed')
+        } finally {
+          setBusy(false)
+        }
+      }
+
+      let statusKind = null
+      let statusText = null
+      if (!ready) {
+        statusKind = 'info'
+        statusText = snapshot?.status === 'loading' ? t('autoUpdate.loading') : t('autoUpdate.unavailable')
+      } else if (busy) {
+        statusKind = 'info'
+        statusText = t('autoUpdate.saving')
+      } else if (notice !== null) {
+        statusKind = notice === 'failed' ? 'error' : notice === 'saved' ? 'success' : 'info'
+        statusText = t(`autoUpdate.${notice}`)
+      }
+
+      return h('section', { className: 'ir-settings', 'aria-labelledby': titleId },
+        h('style', null, SETTINGS_CSS),
+        h('h3', { id: titleId, className: 'ir-settings-title' }, t('autoUpdate.title')),
+        ready ? h('div', { className: `ir-settings-card${!writable || busy ? ' is-disabled' : ''}` },
+          h('div', { className: 'ir-settings-copy' },
+            h('label', { htmlFor: toggleId, className: 'ir-settings-toggle' }, t('autoUpdate.toggle')),
+            h('p', { id: helpId, className: 'ir-settings-help' }, t('autoUpdate.help')),
+          ),
+          h('label', { className: 'ir-settings-control' },
+            h('input', {
+              id: toggleId,
+              className: 'ir-settings-input',
+              type: 'checkbox',
+              role: 'switch',
+              checked,
+              disabled,
+              'aria-label': t('autoUpdate.toggle'),
+              'aria-describedby': helpId,
+              onChange: event => { void onToggle(event) },
+            }),
+          ),
+        ) : null,
+        statusText !== null ? h('p', {
+          className: `ir-settings-status is-${statusKind}`,
+          role: statusKind === 'error' ? 'alert' : 'status',
+        }, statusText) : null,
+      )
+    }
+
     return {
       inject: ['slots', 'locale'],
       apply(ctx) {
@@ -2993,6 +3134,19 @@ window.__ModuleLoader__.load({
             reportSidebar = () => {}
           }, 'intent-router: auto-open observer')
           syncActive()
+        })
+
+        ctx.inject(['slots', 'locale', 'configForms'], (scope) => {
+          const forms = scope.configForms ?? scope.get('configForms')
+          const form = typeof forms?.get === 'function' ? forms.get('dsh-myintent') : undefined
+          if (form === undefined || form === null) return
+          scope.slots.inject('plugins.bundle.config', () => scope.slots.register({
+            name: 'plugins.bundle.config',
+            id: 'dsh-myintent-settings',
+            key: 'dsh-myintent',
+            locale: NS,
+            inject: () => ({ t, form }),
+          }, IntentSettings))
         })
       },
     }

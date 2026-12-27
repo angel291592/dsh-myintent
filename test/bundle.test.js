@@ -153,6 +153,7 @@ function createClientRuntime(options = {}) {
       sessions,
     }),
     ...(remote === undefined ? {} : { remote, 'remote.commands': remoteCommands }),
+    ...(options.configForms === undefined ? {} : { configForms: options.configForms }),
   }
   const locale = {
     bind() { return (key, params) => params === undefined ? key : key },
@@ -174,6 +175,7 @@ function createClientRuntime(options = {}) {
       if (dependencies.every(name => name === 'slots' || name === 'locale' || services[name] !== undefined)) {
         const scope = {
           get(name) { return services[name] },
+          ...(services.configForms === undefined ? {} : { configForms: services.configForms }),
           locale,
           slots,
           effect(run) {
@@ -209,7 +211,7 @@ function createClientRuntime(options = {}) {
 test('manifest, patch, exports, files and icon form a local DSH bundle', () => {
   const pkg = JSON.parse(read('package.json'))
   assert.equal(pkg.name, 'dsh-myintent')
-  assert.equal(pkg.version, '3.2.0')
+  assert.equal(pkg.version, '3.3.0')
   assert.equal(Object.hasOwn(pkg, 'private'), false)
   assert.equal(pkg.type, 'module')
   assert.equal(pkg.license, 'MIT')
@@ -217,7 +219,8 @@ test('manifest, patch, exports, files and icon form a local DSH bundle', () => {
   assert.equal(pkg.engines.dsh, '^0.3.0-rc.5 || ^0.4.0-rc.1')
   assert.equal(pkg.description, 'See the key decisions and actions AI records, steer the work, and check what remains unverified.')
   assert.equal(pkg.dependencies, undefined)
-  assert.equal(pkg.peerDependencies, undefined)
+  assert.deepEqual(pkg.peerDependencies, { '@deepseek-ai/schemastery': '>=3.18.4 <4.0.0' })
+  assert.deepEqual(pkg.devDependencies, { '@deepseek-ai/schemastery': '3.19.0' })
   assert.equal(pkg.scripts, undefined)
   assert.equal(pkg.exports['.'], './index.js')
   assert.equal(pkg.exports['./client'], './client.js')
@@ -226,10 +229,13 @@ test('manifest, patch, exports, files and icon form a local DSH bundle', () => {
   assert.deepEqual(pkg.dsh.bundle, { patch: './cordis.patch.yml' })
   assert.equal(pkg.dsh.client.platform, 'web')
   assert.equal(pkg.dsh.client.immediately, true)
-  assert.deepEqual(pkg.dsh.client.inject, ['@deepseek-ai/dsh-client-ui-conversation'])
+  assert.deepEqual(pkg.dsh.client.inject, [
+    '@deepseek-ai/dsh-client-ui-conversation',
+    '@deepseek-ai/dsh-client-ui-plugin-manager',
+  ])
   const expectedFiles = ['index.js', 'client.js', 'src', 'cordis.patch.yml', 'locale/*.json', 'icon.svg']
   assert.deepEqual(pkg.files, expectedFiles)
-  for (const entry of ['index.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'src/contract.js', 'src/projection.js', 'src/commands.js', 'src/reminder.js', 'src/tool.js', 'locale/en.json', 'locale/zh.json']) {
+  for (const entry of ['index.js', 'client.js', 'cordis.patch.yml', 'icon.svg', 'src/contract.js', 'src/projection.js', 'src/commands.js', 'src/reminder.js', 'src/tool.js', 'src/config.js', 'src/auto-update.js', 'locale/en.json', 'locale/zh.json']) {
     assert.equal(exists(entry), true, entry)
   }
   assert.equal(pkg.files.some(entry => entry.startsWith('docs') || entry.startsWith('evals') || entry.startsWith('test')), false)
@@ -243,6 +249,7 @@ test('manifest, patch, exports, files and icon form a local DSH bundle', () => {
   assert.doesNotMatch(svg, /<script|<style|<image|<text|<foreignObject|on[a-z]+=|href=/iu)
   assert.ok(Buffer.byteLength(svg) < 256 * 1024)
   assert.equal(read('index.js').includes("inject = ['sessionProjections', 'commands', 'tools', 'systemPrompt']"), true)
+  assert.equal(read('index.js').includes('export { Config }'), true)
 })
 
 test('locale resources are bilingual, user-facing only, and icon/detail conventions hold', () => {
@@ -271,10 +278,10 @@ test('locale resources are bilingual, user-facing only, and icon/detail conventi
   assert.equal(npmReadme.includes('**An AI check isn’t your acceptance: the plugin doesn’t run your tests, and important facts still need verification at the source.**'), true)
   assert.equal(npmReadme.includes('npx skills add'), false)
   assert.equal(npmReadme.includes('# dsh-myintent'), true)
-  assert.equal(npmReadme.includes('dsh plugin --profile <profile> add dsh-myintent@3.2.0'), true)
+  assert.equal(npmReadme.includes('dsh plugin --profile <profile> add dsh-myintent@3.3.0'), true)
   assert.equal(npmReadme.includes('dsh plugin --profile <profile> remove dsh-intent-router'), true)
   assert.equal(npmReadme.includes('dsh plugin --profile <配置名> remove dsh-intent-router'), true)
-  assert.equal(npmReadme.includes('dsh plugin --profile <配置名> add dsh-myintent@3.2.0'), true)
+  assert.equal(npmReadme.includes('dsh plugin --profile <配置名> add dsh-myintent@3.3.0'), true)
   assert.equal(npmReadme.includes('empty.waitingBody'), false)
   assert.equal(npmReadme.includes('AI开始处理后，会把对任务的理解写在这里并持续更新'), true)
   assert.equal(npmReadme.includes('Once the AI starts working on the task, its understanding will appear here and keep updating.'), true)
@@ -981,6 +988,185 @@ function createWelcomeHarness(options = {}) {
       }
       if (!event.immediateStopped) hostKeys++
       return event
+    },
+    unmount() {
+      for (const slot of slots) {
+        if (typeof slot?.cleanup === 'function') slot.cleanup()
+        if (slot !== undefined) slot.cleanup = null
+      }
+    },
+  }
+}
+
+// Runs the settings component with effects, async mutations and a live
+// subscription stand-in so its form contract can be exercised without a browser.
+function createSettingsHarness(options = {}) {
+  let snapshot = options.snapshot ?? {
+    status: 'ready',
+    writable: true,
+    revision: 3,
+    value: { autoUpdate: true },
+  }
+  const listeners = new Set()
+  const calls = { subscribe: 0, unsubscribe: 0, mutate: [] }
+  let form = options.form
+  if (form === undefined) {
+    form = {
+      getSnapshot() {
+        if (options.getThrows === true) throw new Error('blocked')
+        return snapshot
+      },
+      subscribe(listener) {
+        if (options.subscribeThrows === true) throw new Error('blocked')
+        calls.subscribe += 1
+        listeners.add(listener)
+        return () => {
+          calls.unsubscribe += 1
+          listeners.delete(listener)
+        }
+      },
+      async mutate(operations, revision) {
+        calls.mutate.push({ operations, revision })
+        if (options.mutateThrows === true) throw new Error('blocked')
+        if (options.mutateResult === false) return false
+        snapshot = {
+          ...snapshot,
+          revision: revision + 1,
+          value: { ...snapshot.value, autoUpdate: operations[0]?.value },
+        }
+        for (const listener of [...listeners]) listener()
+        return true
+      },
+    }
+  }
+
+  const slots = []
+  let cursor = 0
+  let rendering = false
+  let pendingEffects = []
+  let rootTree = null
+  let component = null
+  let componentProps = null
+  const sameDeps = (left, right) => Array.isArray(left) && Array.isArray(right)
+    && left.length === right.length && left.every((value, index) => Object.is(value, right[index]))
+
+  const React = {
+    Fragment: 'Fragment',
+    createElement(type, props, ...children) {
+      return { type, props: props ?? {}, children: children.flat(Infinity).filter(child => child !== null && child !== undefined && child !== false) }
+    },
+    useState(initial) {
+      if (!(cursor in slots)) {
+        slots[cursor] = { kind: 'state', value: typeof initial === 'function' ? initial() : initial }
+      }
+      const slot = slots[cursor++]
+      const set = next => {
+        if (rendering) throw new Error('state update during render')
+        const value = typeof next === 'function' ? next(slot.value) : next
+        if (Object.is(value, slot.value)) return
+        slot.value = value
+        rerender()
+      }
+      return [slot.value, set]
+    },
+    useEffect(run, deps) {
+      const index = cursor++
+      const slot = slots[index]
+      if (slot === undefined || !sameDeps(slot.deps, deps)) pendingEffects.push({ index, run, deps })
+    },
+    useRef(initial) {
+      if (!(cursor in slots)) slots[cursor] = { kind: 'ref', current: initial }
+      return slots[cursor++]
+    },
+    useMemo(factory, deps) {
+      const index = cursor++
+      const slot = slots[index]
+      if (slot === undefined || !sameDeps(slot.deps, deps)) slots[index] = { kind: 'memo', deps, value: factory() }
+      return slots[index].value
+    },
+    useCallback(callback, deps) {
+      const index = cursor++
+      const slot = slots[index]
+      if (slot === undefined || !sameDeps(slot.deps, deps)) slots[index] = { kind: 'callback', deps, callback }
+      return slots[index].callback
+    },
+    useId() {
+      const index = cursor++
+      if (!(index in slots)) slots[index] = { kind: 'id', value: `:ir-settings-${index}:` }
+      return slots[index].value
+    },
+  }
+
+  function rerender() {
+    rendering = true
+    cursor = 0
+    pendingEffects = []
+    let tree
+    try {
+      tree = component({ ...componentProps, children: undefined })
+    } finally {
+      rendering = false
+    }
+    rootTree = tree
+    for (const pending of pendingEffects) {
+      const slot = slots[pending.index] ?? { kind: 'effect', deps: undefined, cleanup: null }
+      if (typeof slot.cleanup === 'function') slot.cleanup()
+      slot.deps = pending.deps
+      let cleanup
+      try {
+        cleanup = pending.run()
+      } catch {
+        cleanup = undefined
+      }
+      slot.cleanup = typeof cleanup === 'function' ? cleanup : null
+      slots[pending.index] = slot
+    }
+    return rootTree
+  }
+
+  const runtime = createClientRuntime({
+    noSidebar: true,
+    react: React,
+    configForms: options.noConfigForms === true ? undefined : {
+      get(id) {
+        return id === 'dsh-myintent' && options.noForm !== true ? form : undefined
+      },
+    },
+  })
+  const dictionaries = runtime.localeDictionaries.intentRouter
+  const t = (key, params) => {
+    let value = dictionaries.zh[key] ?? key
+    if (params !== undefined) {
+      value = value.replace(/\{([a-zA-Z0-9_]+)\}/gu, (match, name) => params[name] === undefined ? match : String(params[name]))
+    }
+    return value
+  }
+  const registration = runtime.registrations.find(entry => entry.definition.id === 'dsh-myintent-settings')
+  component = registration?.component
+  componentProps = { t, view: options.view ?? 'page', form }
+  if (component !== undefined) rerender()
+
+  return {
+    runtime,
+    form,
+    calls,
+    registration,
+    listeners,
+    t,
+    tree: () => rootTree,
+    input() {
+      return findAll(rootTree, node => node.type === 'input')[0] ?? null
+    },
+    status() {
+      return findByClass(rootTree, 'ir-settings-status')
+    },
+    notify(next) {
+      snapshot = next
+      for (const listener of [...listeners]) listener()
+    },
+    toggle(checked) {
+      const input = findAll(rootTree, node => node.type === 'input')[0]
+      input?.props?.onChange?.({ target: { checked } })
     },
     unmount() {
       for (const slot of slots) {
@@ -2277,4 +2463,191 @@ test('shortText stays only on the non-dock summaries; dock sources its copy from
   assert.ok(dockSource.length > 0)
   assert.doesNotMatch(dockSource, /shortText\(/u)
   assert.doesNotMatch(client, /正在总结|正在生成|AI is summarizing/iu)
+})
+
+test('settings card registers through configForms and saves live auto-update changes', async () => {
+  const harness = createSettingsHarness()
+  try {
+    assert.ok(harness.registration)
+    assert.equal(harness.registration.definition.name, 'plugins.bundle.config')
+    assert.equal(harness.registration.definition.id, 'dsh-myintent-settings')
+    assert.equal(harness.registration.definition.key, 'dsh-myintent')
+    assert.equal(harness.registration.definition.locale, 'intentRouter')
+    assert.equal(typeof harness.registration.definition.inject, 'function')
+    const injected = harness.registration.definition.inject()
+    assert.equal(injected.form, harness.form)
+    assert.equal(typeof injected.t, 'function')
+    assert.equal(harness.t('autoUpdate.title'), '自动更新')
+    assert.match(harness.t('autoUpdate.help'), /每 6 小时检查一次/u)
+    assert.equal(harness.t('welcome.title'), '希望得到您的支持')
+    assert.doesNotMatch(harness.t('welcome.body'), /觉得有用|对您有帮助/u)
+    assert.match(harness.t('welcome.body'), /持续优化/u)
+
+    const tree = harness.tree()
+    assert.match(nodeText(findByClass(tree, 'ir-settings-title')), /自动更新/u)
+    const input = harness.input()
+    assert.equal(input.props.type, 'checkbox')
+    assert.equal(input.props.role, 'switch')
+    assert.equal(input.props.checked, true)
+    assert.equal(input.props.disabled, false)
+    assert.equal(input.props['aria-label'], '自动保持这个插件为最新版本')
+    assert.equal(harness.calls.subscribe, 1)
+    assert.equal(harness.status(), null)
+
+    harness.toggle(false)
+    await new Promise(resolve => setImmediate(resolve))
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(harness.calls.mutate.length, 1)
+    assert.equal(harness.calls.mutate[0].revision, 3)
+    assert.equal(harness.calls.mutate[0].operations.length, 1)
+    assert.equal(harness.calls.mutate[0].operations[0].op, 'set')
+    assert.equal(harness.calls.mutate[0].operations[0].path[0], 'autoUpdate')
+    assert.equal(harness.calls.mutate[0].operations[0].value, false)
+    assert.equal(harness.input().props.checked, false)
+    assert.equal(harness.input().props.disabled, false)
+    assert.equal(nodeText(harness.status()), '已保存，设置已生效。')
+    assert.equal(hasClass(harness.status(), 'is-success'), true)
+
+    harness.toggle(true)
+    await new Promise(resolve => setImmediate(resolve))
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(harness.calls.mutate.length, 2)
+    assert.equal(harness.calls.mutate[1].revision, 4)
+    assert.equal(harness.calls.mutate[1].operations[0].value, true)
+    assert.equal(harness.input().props.checked, true)
+
+    harness.unmount()
+    assert.equal(harness.calls.unsubscribe, 1)
+    assert.equal(harness.listeners.size, 0)
+  } finally {
+    harness.runtime.dispose()
+  }
+})
+
+test('settings card follows external revisions and fails closed on read-only or failed saves', async () => {
+  const harness = createSettingsHarness()
+  try {
+    harness.notify({ status: 'ready', writable: true, revision: 8, value: { autoUpdate: false } })
+    assert.equal(harness.input().props.checked, false)
+    harness.toggle(true)
+    await new Promise(resolve => setImmediate(resolve))
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(harness.calls.mutate.at(-1).revision, 8)
+    assert.equal(harness.input().props.checked, true)
+  } finally {
+    harness.runtime.dispose()
+  }
+
+  const readonly = createSettingsHarness({
+    snapshot: { status: 'ready', writable: false, revision: 2, value: { autoUpdate: true } },
+  })
+  try {
+    assert.equal(readonly.input().props.disabled, true)
+    readonly.toggle(false)
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(readonly.calls.mutate.length, 0)
+    assert.equal(readonly.input().props.checked, true)
+  } finally {
+    readonly.runtime.dispose()
+  }
+
+  const rejected = createSettingsHarness({ mutateResult: false })
+  try {
+    rejected.toggle(false)
+    await new Promise(resolve => setImmediate(resolve))
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(rejected.calls.mutate.length, 1)
+    assert.equal(rejected.input().props.checked, true)
+    assert.equal(nodeText(rejected.status()), '保存失败，请稍后重试。')
+    assert.equal(hasClass(rejected.status(), 'is-error'), true)
+  } finally {
+    rejected.runtime.dispose()
+  }
+
+  const thrown = createSettingsHarness({ mutateThrows: true })
+  try {
+    thrown.toggle(false)
+    await new Promise(resolve => setImmediate(resolve))
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(nodeText(thrown.status()), '保存失败，请稍后重试。')
+    assert.doesNotMatch(nodeText(thrown.status()), /blocked/u)
+  } finally {
+    thrown.runtime.dispose()
+  }
+})
+
+test('settings card handles loading, unavailable, split views and skipped registrations', () => {
+  const loading = createSettingsHarness({ snapshot: { status: 'loading' } })
+  try {
+    assert.equal(loading.input(), null)
+    assert.equal(nodeText(loading.status()), '正在读取设置…')
+    assert.equal(hasClass(loading.status(), 'is-info'), true)
+    assert.equal(loading.calls.subscribe, 1)
+  } finally {
+    loading.runtime.dispose()
+  }
+
+  const failedRead = createSettingsHarness({ getThrows: true })
+  try {
+    assert.equal(failedRead.input(), null)
+    assert.equal(nodeText(failedRead.status()), '暂时无法读取自动更新设置。')
+    assert.equal(failedRead.calls.subscribe, 1)
+  } finally {
+    failedRead.runtime.dispose()
+  }
+
+  const hidden = createSettingsHarness({ view: 'sidebar' })
+  try {
+    assert.equal(hidden.input(), null)
+    assert.equal(hidden.tree(), null)
+    assert.equal(hidden.calls.subscribe, 0)
+  } finally {
+    hidden.runtime.dispose()
+  }
+
+  for (const options of [{ noConfigForms: true }, { noForm: true }]) {
+    const skipped = createSettingsHarness(options)
+    try {
+      assert.equal(skipped.registration, undefined)
+      assert.equal(skipped.tree(), null)
+    } finally {
+      skipped.runtime.dispose()
+    }
+  }
+})
+
+test('English settings and welcome copy stay complete and free of internal details', () => {
+  const fixture = createRenderFixture({ noSidebar: true })
+  try {
+    const dictionaries = fixture.dictionaries
+    const required = [
+      'autoUpdate.title',
+      'autoUpdate.toggle',
+      'autoUpdate.help',
+      'autoUpdate.loading',
+      'autoUpdate.unavailable',
+      'autoUpdate.saving',
+      'autoUpdate.saved',
+      'autoUpdate.failed',
+    ]
+    for (const key of required) {
+      assert.equal(typeof dictionaries.zh[key], 'string', `zh ${key}`)
+      assert.equal(typeof dictionaries.en[key], 'string', `en ${key}`)
+      assert.ok(dictionaries.zh[key].length > 0, `zh ${key}`)
+      assert.ok(dictionaries.en[key].length > 0, `en ${key}`)
+    }
+    assert.equal(dictionaries.en['welcome.title'], 'We’d appreciate your support')
+    assert.match(dictionaries.en['welcome.body'], /starring it on GitHub/u)
+    assert.doesNotMatch(dictionaries.en['welcome.body'], /if (?:this|it)/iu)
+    for (const text of [
+      ...required.map(key => dictionaries.zh[key]),
+      ...required.map(key => dictionaries.en[key]),
+      dictionaries.zh['welcome.body'],
+      dictionaries.en['welcome.body'],
+    ]) {
+      assert.doesNotMatch(text, /pluginManager|listVersions|updateBundle|npm latest|dsh-myintent\.auto-update/u)
+    }
+  } finally {
+    fixture.runtime.dispose()
+  }
 })

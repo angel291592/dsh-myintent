@@ -1,6 +1,6 @@
 {
   "name": "dsh-myintent",
-  "version": "3.2.0",
+  "version": "3.3.0",
   "description": "See the key decisions and actions AI records, steer the work, and check what remains unverified.",
   "type": "module",
   "license": "MIT",
@@ -10,6 +10,12 @@
   },
   "engines": {
     "dsh": "^0.3.0-rc.5 || ^0.4.0-rc.1"
+  },
+  "peerDependencies": {
+    "@deepseek-ai/schemastery": ">=3.18.4 <4.0.0"
+  },
+  "devDependencies": {
+    "@deepseek-ai/schemastery": "3.19.0"
   },
   "exports": {
     ".": "./index.js",
@@ -33,7 +39,8 @@
       "platform": "web",
       "immediately": true,
       "inject": [
-        "@deepseek-ai/dsh-client-ui-conversation"
+        "@deepseek-ai/dsh-client-ui-conversation",
+        "@deepseek-ai/dsh-client-ui-plugin-manager"
       ]
     }
   }

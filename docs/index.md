@@ -59,17 +59,21 @@ These are illustrative examples, not real user testimonials or measured experime
 
 ## Install
 
-**MyIntent — Steer AI as it works (3.2.0).** Review the key choices AI records, ask about possible losses, and check what still needs verification. A report may be incomplete; feedback does not block or undo actions. Older versions may miss later records. After using direction highlights or feedback, do not downgrade and continue the same conversation.
+**MyIntent — Steer AI as it works (3.3.0).** Review the key choices AI records, ask about possible losses, and check what still needs verification. A report may be incomplete; feedback does not block or undo actions. Older versions may miss later records. After using direction highlights or feedback, do not downgrade and continue the same conversation.
 
-**MyIntent · AI 方向盘（3.2.0）。** 查看 AI 记录的关键选择，追问可能的损失，核对还有什么没验证。记录可能不全，反馈不会拦截或撤销操作。旧版可能看不到后续记录；使用过方向提醒或反馈后，请不要降级后继续同一对话。
+**MyIntent · AI 方向盘（3.3.0）。** 查看 AI 记录的关键选择，追问可能的损失，核对还有什么没验证。记录可能不全，反馈不会拦截或撤销操作。旧版可能看不到后续记录；使用过方向提醒或反馈后，请不要降级后继续同一对话。
 
-**3.2.0** runs on DeepSeek Harness `0.4.0-rc.1` as well as the previously supported `0.3.0-rc.5` line. Its manifest now includes `0.4.0-rc.1` in the compatibility range; the intent pane, commands, tool, and saved records keep the 3.1.0 behavior. It also adds a one-time thank-you card on first use after installation. “Star on GitHub” opens the repository in a new tab; closing, Escape, or “Got it” dismisses the card and remembers the choice in that browser. Starring is optional; the card sends no message and leaves intent records untouched. While open, it covers the page and pauses clicks behind it.
+**3.3.0** adds an **Automatic updates** switch, on by default, in the plugin’s settings. While the plugin is enabled, it checks for a compatible stable `latest` release about 30 seconds after DSH starts and then every 6 hours, and asks DSH’s plugin manager to install it in the background; some updates take effect immediately and others after a restart. Prereleases, deprecated versions, incompatible versions, and non-bundle targets are skipped. Failed checks retry with backoff from 1 to 30 minutes. Turning the switch off takes effect at the next scheduled check: no new check or install starts, and one already running is allowed to finish. Manual updates remain available. The first-use card now says “We’d appreciate your support” and asks for a GitHub star in a more sincere tone, with “Maybe later” as its dismiss action. Intent records, permissions, and session formats are unchanged.
 
-**3.2.0** 同时支持 DeepSeek Harness `0.4.0-rc.1` 与原先的 `0.3.0-rc.5` 系列；清单的兼容范围加入了 `0.4.0-rc.1`，意图面板、命令、工具与已保存记录保持 3.1.0 的行为。安装后首次使用时还会显示一张一次性的感谢卡：点「去 GitHub 点 Star」会在新标签页打开仓库；关闭、按 Escape 或点「知道了」都会关掉卡片，并在当前浏览器记住选择。点不点 Star 由你决定；卡片不发送消息，也不改动意图记录。打开期间它会盖在页面上，关掉后才能点击后面的内容。
+**3.3.0** 在插件设置中新增「自动更新」开关，默认开启。插件启用期间，会在 DSH 启动约 30 秒后检查一次兼容的稳定 `latest` 版本，之后每 6 小时检查一次，并通过 DSH 的插件管理器在后台安装；有些更新立即生效，有些在重启后完成。预发布、已弃用、不兼容或非插件包目标会被跳过。检查失败会按 1 到 30 分钟逐步重试。关闭开关后不用重启，下一轮不再检查或安装，已经开始的操作会自然结束，仍可手动更新。首次使用卡片改为更恳切的「希望得到您的支持」与「您的支持能让创作者持续优化这个插件」，关闭按钮改为「以后再说」。意图记录、权限与会话格式均未改变。
 
-DSH's plugin manager can check for newer published versions and offers a manual update; it does not install plugin updates automatically in the background.
+DSH itself does not install plugin updates automatically; this plugin does so through DSH’s public plugin-manager interfaces. Automatic updates require a compatible DSH version with those interfaces. If they are unavailable, the plugin reports that automatic updates are unavailable in its log and manual update remains available.
 
-DSH 的插件管理可以检查已发布的新版本，由你手动更新；不会在后台自动安装插件更新。
+DSH 宿主本身不会自动安装插件更新；本插件通过其公开的插件管理器接口自行完成。自动更新要求 DSH 版本提供这些接口；若当前版本不支持，插件会在日志中说明自动更新不可用，手动更新仍可使用。
+
+**3.2.0** runs on DeepSeek Harness `0.4.0-rc.1` as well as the previously supported `0.3.0-rc.5` line. Its manifest now includes `0.4.0-rc.1` in the compatibility range; the intent pane, commands, tool, and saved records keep the 3.1.0 behavior. It also adds a one-time first-use card that asks for a GitHub star. “Star on GitHub” opens the repository in a new tab; closing, Escape, or “Got it” dismisses the card and remembers the choice in that browser. Starring is optional; the card sends no message and leaves intent records untouched. That release offered manual updates only.
+
+**3.2.0** 同时支持 DeepSeek Harness `0.4.0-rc.1` 与原先的 `0.3.0-rc.5` 系列；清单的兼容范围加入了 `0.4.0-rc.1`，意图面板、命令、工具与已保存记录保持 3.1.0 的行为。它还新增了一张一次性的首次使用卡片，询问是否到 GitHub 给项目点星；点「去 GitHub 点 Star」会在新标签页打开仓库，关闭、按 Escape 或点「知道了」会记住选择。该版本只支持手动更新。
 
 **3.1.0** targets DSH `^0.3.0-rc.5` and adds a conditional first-draft reminder. While a root session has no goal yet—including the first step before DSH commits the user message to the projection—DSH's normal system-prompt assembly carries one short section asking the model to `read` and `propose` before other tools; it withdraws when a goal exists, is hidden for subagents or when the tool is unavailable, and adds no tool blocking, event type, timer, wake-up, or extra model request. The waiting note no longer promises output “within minutes”; it explains that the AI writes its understanding after it starts, and that pure explanations or clarifying questions may not get a record. Existing 3.0.0 direction records, permissions, and session formats are unchanged.
 
@@ -93,18 +97,18 @@ goal and you have not yet added your own history; empty history is not shown.
 
 **2.0.0** 在 AI 动笔前给出清楚的等待说明：AI 正在回答首条请求、尚未写下意图时，面板显示「不用先填，AI 会写出对你的理解」，并说明 AI 将在行动开始的数分钟内输出对意图的理解并持续更新。一轮结束仍无目标时（问候、纯解释，或反过来等你澄清），承诺立即消失，改为「这一轮还没有写下意图」。输入区文字条只在运行中显示简短等待句，随后显示中性的回合后说明。面板重做为以「当前理解」为唯一大焦点的版式：标题栏保留紧凑摘要，提问模式更安静，回执用文字、圆点和状态色边共同表示状态，并尊重减少动态效果的系统设置；颜色只来自宿主主题。引导价值说明只在已有 AI 目标且你还没有补充自己的历史时出现；空历史不再显示。
 
-Install `dsh-myintent@3.2.0` in a recoverable profile. Coming from `dsh-myintent` 3.1.0, install the
+Install `dsh-myintent@3.3.0` in a recoverable profile. Coming from `dsh-myintent` 3.2.0 or 3.1.0, install the
 new version in the same profile; saved records and their format are unchanged. Coming from
 `dsh-myintent` 3.0.0 or earlier? If `dsh-intent-router` is present, run
 `dsh plugin --profile <profile> remove dsh-intent-router`, then
-`dsh plugin --profile <profile> add dsh-myintent@3.2.0`. Saved records remain readable; the first
+`dsh plugin --profile <profile> add dsh-myintent@3.3.0`. Saved records remain readable; the first
 direction record switches later records to a newer format. Test an older version only in a new
 conversation or one with old-format records only; do not downgrade a conversation after using direction features.
 
-请在可恢复的配置中安装 `dsh-myintent@3.2.0`。从 `dsh-myintent` 3.1.0 升级时，在同一配置里安装新版即可，
+请在可恢复的配置中安装 `dsh-myintent@3.3.0`。从 `dsh-myintent` 3.2.0 或 3.1.0 升级时，在同一配置里安装新版即可，
 已保存的记录及其格式不变。从 `dsh-myintent` 3.0.0 或更早版本升级时，若装有 `dsh-intent-router`，
 先用 `dsh plugin --profile <配置名> remove dsh-intent-router` 移除旧包，再运行
-`dsh plugin --profile <配置名> add dsh-myintent@3.2.0`。已保存的记录仍可读取；首次写入方向记录后，
+`dsh plugin --profile <配置名> add dsh-myintent@3.3.0`。已保存的记录仍可读取；首次写入方向记录后，
 后续记录使用新格式。要试用旧版，请用新对话或确认只有旧格式记录的对话；使用过方向功能后，不要降级续写同一对话。
 
 [npm](https://www.npmjs.com/package/dsh-myintent) · [GitHub Releases](https://github.com/angel291592/dsh-myintent/releases) · [Verification by version / 各版本实测](dsh-plugin.md)

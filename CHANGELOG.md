@@ -7,6 +7,16 @@ This project follows semantic versioning from 1.0 onwards; 0.x releases may chan
 
 ## [Unreleased]
 
+### dsh-myintent 3.3.0 (DeepSeek Harness plugin)
+
+- Added self-managed automatic updates, built on DSH's public plugin-manager interfaces: a persistent Schemastery `autoUpdate` preference, default on, with a live **Automatic updates** / **自动更新** settings card. The plugin checks about 30 seconds after startup and every 6 hours thereafter, installs only compatible stable `latest` bundle versions newer than the running one, retries failures with 1–30 minute backoff, serializes in-flight installs, and stops its timer on dispose or when the switch is off. Prereleases, deprecated versions, incompatible versions, non-bundle targets, and unsupported-host cases do not install anything; manual updates remain available. Update logs use bounded safe labels and expose no URLs, credentials, or stacks.
+- Rewrote the one-time first-use support card in both languages: heading “We’d appreciate your support” / “希望得到您的支持”, body “Your support helps the creator keep improving this plugin. Please consider starring it on GitHub—it only takes a moment.” / “您的支持能让创作者持续优化这个插件。欢迎到 GitHub 点个星，只需一小会儿。”, and dismiss action “Maybe later” / “以后再说”. Star link, focus trap, optional nature, browser-scoped dismissal, and non-blocking persistence behavior are unchanged.
+- Prepared package `dsh-myintent@3.3.0` with 16 shipped files (new `src/config.js`, `src/auto-update.js`), updated tests, READMEs, plugin guide, and release notes. Intent records, permissions, session formats, and the 3.2.0 DSH `0.4.0-rc.1` compatibility fix are unchanged.
+
+- 新增由插件自行完成的自动更新，通过 DSH 公开的插件管理器接口工作。插件声明持久化的 Schemastery `autoUpdate` 偏好（默认开启），并在设置页通过实时表单显示「自动更新」开关。启动约 30 秒后检查一次，之后每 6 小时检查一次；仅安装比当前版本新、带 `latest` 标签、兼容的稳定插件包；失败按 1–30 分钟逐步重试，同一时间只运行一个安装。插件停用后停止定时器；关闭开关后不用重启，下一轮不再检查或安装，已经开始的操作会自然结束。预发布、已弃用、不兼容、非插件包或宿主不支持时不会安装任何内容，仍可手动更新。更新日志使用有界的安全标签，不泄露网址、凭据或调用栈。
+- 改写中英文一次性首次使用支持卡：标题为「希望得到您的支持」，正文为「您的支持能让创作者持续优化这个插件。欢迎到 GitHub 点个星，只需一小会儿。」，关闭按钮为「以后再说」。点星链接、焦点圈定、完全自愿、浏览器内记住关闭、不改动意图记录等行为保持不变。
+- 准备发布 16 个文件的 `dsh-myintent@3.3.0`（新增 `src/config.js`、`src/auto-update.js`），同步测试、README、插件说明与发布说明。意图记录、权限、会话格式，以及 3.2.0 对 DSH `0.4.0-rc.1` 的兼容适配均保持不变。
+
 ### dsh-myintent 3.2.0 (DeepSeek Harness plugin)
 
 - Widened the manifest compatibility range to `^0.3.0-rc.5 || ^0.4.0-rc.1` so `dsh-myintent` loads again on DeepSeek Harness `0.4.0-rc.1`. The intent pane, dock strip, commands, tool, conditional first-draft reminder, permissions, and stored record formats are unchanged.
