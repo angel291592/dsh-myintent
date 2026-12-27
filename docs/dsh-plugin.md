@@ -452,15 +452,23 @@ plugin-manager interfaces:
 
 ### Release status
 
-**3.3.0 candidate — verified on DSH 0.4.0-rc.1; publication pending.** The candidate adds
-automatic updates and refreshed support-card copy. Before publication it passed all five
-pre-release offline test files (including 16 updater cases plus the registered plugin-entry test),
-the documentation and metadata checks, and an isolated real DSH 0.4.0-rc.1 trial installed through
-the official plugin command: the settings card defaulted to on, switching off persisted across a
-reload, switching on saved, and the new support-card copy appeared. A real replacement by a newer
-stable version could not yet be observed because 3.3.0 is the newest stable; scope and evidence are
-recorded in the [3.3.0 release notes](releases/dsh-myintent@3.3.0.md). Publication results are
-appended here after npm and GitHub succeed.
+**3.3.0 candidate — verified on DSH 0.4.0-rc.1; publication pending.** Candidate commit
+`27dd9e981a3449950ccec8086e2a5024d1be5de7` adds automatic updates and refreshed support-card copy.
+The [CI offline gate](https://github.com/angel291592/dsh-myintent/actions/runs/52094266766) passed
+on that full commit. The five pre-release Node test files passed **124/124** (including 16 updater
+cases and the registered plugin-entry test), the release-helper checks passed **5/5**, and the
+offline documentation and metadata checks passed. The candidate tarball built as 16 files and
+80,797 bytes, SHA-256
+`234449eb61a7a5bdbc1f6def0320986cfe7072fca70110c341ef036a8bccdf17`, content digest
+`cea9af43b74d6dd9e13cd5e76df6f45cf8a4cc548a7f1c8667c530dfe66e9fbe`. The official DSH
+0.4.0-rc.1 CLI installed it into a fresh isolated profile and reported version `3.3.0`, engine
+range `^0.3.0-rc.5 || ^0.4.0-rc.1`, 16 files, and `client.js` SHA-256
+`f0c5d4188627d970295c92c545f23d9c4ecdd3a679294ce29664aea5342c1fbf`. In a real browser trial the
+settings card defaulted to on, switching off persisted across a reload, switching on saved, and the
+new support-card copy appeared. A real replacement by a newer stable version could not yet be
+observed because 3.3.0 is the newest stable; scope and evidence are recorded in the
+[3.3.0 release notes](releases/dsh-myintent@3.3.0.md). Publication results are appended here after
+npm and GitHub succeed.
 
 **Published 3.2.0 — 2026-12-27.** npm `latest` is `dsh-myintent@3.2.0`, and the public, non-draft,
 non-prerelease, latest GitHub Release is
