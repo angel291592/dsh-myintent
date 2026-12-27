@@ -411,30 +411,46 @@ old session is written when no main session is on screen.
 
 ### Release status
 
-**Verified candidate 3.2.0 — 2026-12-27; awaiting publication.** The candidate commit is
-`3529d0e8155fced02be57051bb1321684558a027`. Eight runtime/helper syntax checks, all five Node
-suites (**109/109**: 104 runtime and UI tests plus 5 release-helper tests), the Python self-test,
-front-matter and documentation gates, and `git diff --check` passed. Building from committed bytes
-produced the 14-file, 73,322-byte tarball with SHA-256
-`787405b1cc258f256f8906c0be23471ac19d9de9048ddedbc41e29217615abca`, SHA-1
-`5da88b311daa39ab7dc7dc03cf2d46d34729287b`, integrity
-`sha512-f4xxRmHfF15b62E/Mv6rLRwGQic/bBDyiDzBu91z4hfmtfd26/n9MxTPrB7u5BiJ5r1W8aNkJpB9G0k6ykyj6w==`,
-and content digest `47a24dd49568b436a8d7dd99dcb92158908f8a9559f09db468b5078e9d91e3e3`. The official DSH
-`0.4.0-rc.1` CLI installed that tarball into a fresh process-local `DSH_HOME` profile: the installed
-manifest reported `3.2.0` with engine range `^0.3.0-rc.5 || ^0.4.0-rc.1`, 14 files (including
-`src/reminder.js`), `client.js` SHA-256
-`4a40274e3d44fd1e1dd623116386a93545a555bacb528a7336c10096bf39e029`, and `dsh-myintent` in the
-profile's bundle list. Removing it returned success and cleared the dependency, bundle entry,
-installed package directory, and lockfile reference.
+**Published 3.2.0 — 2026-12-27.** npm `latest` is `dsh-myintent@3.2.0`, and the public, non-draft,
+non-prerelease, latest GitHub Release is
+[dsh-myintent@3.2.0](https://github.com/angel291592/dsh-myintent/releases/tag/dsh-myintent%403.2.0).
+The annotated tag object `73c4cb7d3fc97dcd4b9b249b39d7b479795c5740` peels to commit
+`42f822bab97f44da0c0932bfd972fb6d2a7cba5d`. [CI run 52080272942](https://github.com/angel291592/dsh-myintent/actions/runs/52080272942)
+passed offline-gate on that full commit, and [release run 52080389791](https://github.com/angel291592/dsh-myintent/actions/runs/52080389791)
+completed attempt 1 with every step successful, including raw-blob build, npm Trusted Publishing,
+registry verification, and GitHub Release publication.
 
-In a rendered browser check on an isolated DSH `0.4.0-rc.1` web profile (headless Chrome, Chinese
-desktop UI at 1418×902), empty browser storage showed the welcome card, the GitHub link exposed
-`https://github.com/angel291592/dsh-myintent` with `_blank` and `noopener noreferrer`, initial focus
-landed on the Star link, and Tab/Shift+Tab cycled among the three controls. Escape, “Got it”, and a
-backdrop click dismissed the card; closing stored the dismissal and a reload did not show it again.
-The modal sat above the host layout while open, and the intent panel opened normally after
-dismissal. Light and dark host theme tokens were checked in the rendered card. Screen-reader
-announcements, a real mobile device, and every browser were not tested.
+- **Published artifact and provenance.** npm reports 14 files; the downloaded public tarball is
+  73,322 bytes with SHA-256
+  `787405b1cc258f256f8906c0be23471ac19d9de9048ddedbc41e29217615abca`, SHA-1
+  `5da88b311daa39ab7dc7dc03cf2d46d34729287b`, and integrity
+  `sha512-f4xxRmHfF15b62E/Mv6rLRwGQic/bBDyiDzBu91z4hfmtfd26/n9MxTPrB7u5BiJ5r1W8aNkJpB9G0k6ykyj6w==`.
+  The GitHub Release asset has the same name, size, and SHA-256 digest. npm names `GitHub Actions`
+  (`npm-oidc-no-reply@github.com`) as the publisher; the SLSA provenance names repository
+  `angel291592/dsh-myintent`, workflow `.github/workflows/release.yml`, ref
+  `refs/tags/dsh-myintent@3.2.0`, and commit `42f822bab97f44da0c0932bfd972fb6d2a7cba5d`. The tag
+  content digest is `47a24dd49568b436a8d7dd99dcb92158908f8a9559f09db468b5078e9d91e3e3`.
+- **Candidate tests and isolated official-CLI installation.** The packaged candidate is commit
+  `3529d0e8155fced02be57051bb1321684558a027`; the final tagged commit adds documentation and
+  release records only, and rebuilding its tarball reproduced the same 14-file, 73,322-byte digest.
+  Eight runtime/helper syntax checks, all five Node suites (**109/109**: 104 runtime and UI tests
+  plus 5 release-helper tests), the Python self-test, front-matter and documentation gates, and
+  `git diff --check` passed. The official DSH `0.4.0-rc.1` CLI installed the candidate tarball into a
+  fresh process-local `DSH_HOME` profile: the manifest reported `3.2.0` with engine range
+  `^0.3.0-rc.5 || ^0.4.0-rc.1`, 14 files (including `src/reminder.js`), `client.js` SHA-256
+  `4a40274e3d44fd1e1dd623116386a93545a555bacb528a7336c10096bf39e029`, and `dsh-myintent` in the
+  profile's bundle list. Removing it cleared the dependency, bundle entry, installed package
+  directory, and lockfile reference. A second isolated profile installed the public npm package
+  through the official CLI; its dependency list, manifest, engine range, 14 files, and `client.js`
+  digest matched, and `npm pack` returned the published tarball size and digests above.
+- **Rendered browser check.** On an isolated DSH `0.4.0-rc.1` web profile (headless Chrome, Chinese
+  desktop UI at 1418×902), empty browser storage showed the welcome card, the GitHub link exposed
+  `https://github.com/angel291592/dsh-myintent` with `_blank` and `noopener noreferrer`, initial focus
+  landed on the Star link, and Tab/Shift+Tab cycled among the three controls. Escape, “Got it”, and a
+  backdrop click dismissed the card; closing stored the dismissal and a reload did not show it again.
+  The modal sat above the host layout while open, and the intent panel opened normally after
+  dismissal. Light and dark host theme tokens were checked in the rendered card. Screen-reader
+  announcements, a real mobile device, and every browser were not tested.
 
 **Published 3.1.0 — 2026-12-24.** npm `latest` is `dsh-myintent@3.1.0`, and the public,
 non-draft, non-prerelease, latest GitHub Release is [dsh-myintent@3.1.0](https://github.com/angel291592/dsh-myintent/releases/tag/dsh-myintent%403.1.0).
