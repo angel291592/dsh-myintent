@@ -19,6 +19,8 @@ Records can be incomplete. The plugin does not block or undo actions or run test
 
 **An honest note while the AI works.** When the AI is answering your first request and has not written its understanding yet, the pane says “No need to fill it in first. AI will write its understanding.” The main note reads: “Once the AI starts working on the task, its understanding will appear here and keep updating. A pure explanation or a clarifying question may not get its own record. You can add your understanding at any time to guide the AI better.” Once a turn ends without a recorded intent — a greeting, an explanation, or a question back to you — the note switches to “No intent recorded for this turn.” You can still add your own understanding or ask the AI for a draft; you are never required to fill in a form first. The input strip carries “The AI's understanding will appear here once it drafts one” while the AI is running and the same neutral after-turn sentence when the turn ends without a goal. Neither promises a draft within minutes.
 
+**A one-time thank-you card.** On the first page load after installing, a small welcome card asks whether you would like to star the project on GitHub. “Star on GitHub” opens the repository in a new tab; “Got it”, the close button, or Escape dismisses the card. Dismissal is remembered in that browser, so it is not shown again there. Starring is optional; the card sends no message and leaves your intent records untouched. While it is open, it covers the page and pauses clicks behind it.
+
 **Review one consequence at a time.** MyIntent highlights the choice most likely to need your attention. Compare the current approach with an alternative. Ask for a check, suggest a change, or explicitly save a new requirement. See whether feedback arrived, what AI said and what evidence is still missing.
 
 **Open without sending.** With the pane closed, look above the input for a consequence or a short summary of the goal. Opening the pane does not send anything or wake AI.
@@ -29,14 +31,14 @@ Records can be incomplete. The plugin does not block or undo actions or run test
 
 ### Installation and status
 
-Install `dsh-myintent@3.1.0` in a recoverable DeepSeek Harness profile (DSH `^0.3.0-rc.5`). This package is independent of the prompt-only Skill. See the [plugin guide](https://github.com/angel291592/dsh-myintent/blob/main/docs/dsh-plugin.md) for compatibility, migration, and recovery.
+Install `dsh-myintent@3.2.0` in a recoverable DeepSeek Harness profile (DSH `^0.3.0-rc.5 || ^0.4.0-rc.1`). This package is independent of the prompt-only Skill. See the [plugin guide](https://github.com/angel291592/dsh-myintent/blob/main/docs/dsh-plugin.md) for compatibility, migration, and recovery.
 
 **Coming from `dsh-intent-router` 1.x?** Remove the old package first, then install the new one in the same profile:
 
 1. Remove the old package: `dsh plugin --profile <profile> remove dsh-intent-router`
-2. Install the new package: `dsh plugin --profile <profile> add dsh-myintent@3.1.0`
+2. Install the new package: `dsh plugin --profile <profile> add dsh-myintent@3.2.0`
 
-Upgrading from `dsh-myintent` 3.0.0 or earlier keeps saved records readable; no batch migration is needed. Version 3.1.0 adds the conditional first-draft reminder and honest waiting copy while keeping the 3.0.0 direction records and feedback. Older versions may miss later records. Do not continue that conversation after downgrading once direction features were used.
+Upgrading from `dsh-myintent` 3.1.0 keeps saved records and their format unchanged. Upgrading from 3.0.0 or earlier keeps saved records readable; no batch migration is needed. Older versions may miss later records. Do not continue that conversation after downgrading once direction features were used. DSH's plugin manager can check for newer published versions and offers a manual update; it does not install plugin updates automatically in the background.
 
 ---
 
@@ -54,6 +56,8 @@ dsh-myintent 是面向 DeepSeek Harness 的意图管理插件，让同一份意�
 
 **AI 动笔前，给出如实的等待说明。** AI 正在回答首条请求、还没写下理解时，面板会显示「不用先填，AI 会写出对你的理解」，并说明：「AI开始处理后，会把对任务的理解写在这里并持续更新；如果只是问答、解释或还在澄清，也可能不单独记录。你随时可以补充自己的理解来引导AI。」一轮结束后仍没有记录意图（例如问候、纯解释，或反过来等你澄清），面板改为「这一轮还没有写下意图」，说明 AI 可能还在澄清，或这一轮不需要单独记录，你可以补充自己的理解或让它先写草稿；不会用填表压力或虚假的进度催促你。输入区文字条在运行中显示「AI 理解任务后会写在这里」，回合结束后显示同一句中性说明；都不再承诺几分钟内必然写出。
 
+**首次使用的一张感谢卡。** 安装后第一次加载页面时，会显示一张小卡片，问你要不要到 GitHub 给项目点个 Star。点「去 GitHub 点 Star」会在新标签页打开仓库；点「知道了」、关闭按钮或按 Escape 都可以关掉。关掉后会记在当前浏览器里，之后不再显示。点不点 Star 由你决定；卡片不会发送消息，也不改动你的意图记录。打开期间它会盖在页面上，关掉后才能点击后面的内容。
+
 **一次先看一个后果。** MyIntent 把最值得你看的选择放在前面。展开对比当前做法和另一种选择，直接要求补验、调整做法或另存为新要求。随后查看反馈有没有送达、AI 怎么回应、还差什么依据。
 
 **打开不等于发送。** 收起右栏后，可以在输入框上方查看关键变化或目标摘要。点击打开不会保存、发消息或唤醒 AI。
@@ -64,11 +68,11 @@ dsh-myintent 是面向 DeepSeek Harness 的意图管理插件，让同一份意�
 
 ### 安装与状态
 
-请在可以恢复的 DeepSeek Harness 配置中安装 `dsh-myintent@3.1.0`（DSH `^0.3.0-rc.5`）。此插件独立于纯提示词 Skill。兼容范围、迁移和恢复办法见[插件说明](https://github.com/angel291592/dsh-myintent/blob/main/docs/dsh-plugin.md)。
+请在可以恢复的 DeepSeek Harness 配置中安装 `dsh-myintent@3.2.0`（DSH `^0.3.0-rc.5 || ^0.4.0-rc.1`）。此插件独立于纯提示词 Skill。兼容范围、迁移和恢复办法见[插件说明](https://github.com/angel291592/dsh-myintent/blob/main/docs/dsh-plugin.md)。
 
 **从 `dsh-intent-router` 1.x 迁移？** 请在同一配置里先移除旧包，再安装新包：
 
 1. 移除旧包：`dsh plugin --profile <配置名> remove dsh-intent-router`
-2. 安装新包：`dsh plugin --profile <配置名> add dsh-myintent@3.1.0`
+2. 安装新包：`dsh plugin --profile <配置名> add dsh-myintent@3.2.0`
 
-从 `dsh-myintent` 3.0.0 或更早版本升级时，已保存的记录仍可读取，不需要批量迁移。3.1.0 新增条件首稿提醒与如实的等待文案，保留 3.0.0 的方向记录与反馈；旧版可能看不到后续记录，请不要在一段用过方向功能的对话上降级续写。
+从 `dsh-myintent` 3.1.0 升级时，已保存的记录及其格式不变。从 3.0.0 或更早版本升级时，已保存的记录仍可读取，不需要批量迁移；旧版可能看不到后续记录，请不要在一段用过方向功能的对话上降级续写。DSH 的插件管理可以检查已发布的新版本，由你手动更新，不会在后台自动安装插件更新。

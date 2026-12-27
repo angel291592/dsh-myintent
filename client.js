@@ -2,6 +2,11 @@ window.__ModuleLoader__.load({
   id: 'dsh-myintent',
   factory(require) {
     const React = require('react')
+    let createPortal = null
+    try {
+      const ReactDOM = require('react-dom')
+      if (ReactDOM !== null && ReactDOM !== undefined && typeof ReactDOM.createPortal === 'function') createPortal = ReactDOM.createPortal
+    } catch { /* the welcome card can still render inside its slot subtree */ }
     const h = React.createElement
     const {
       useState, useEffect, useRef, useMemo, useCallback, useId,
@@ -113,6 +118,11 @@ window.__ModuleLoader__.load({
       'route.collapse': '收起这条提醒',
       'route.savedOnly': '已记入要求，AI 还未收到',
       subtitle: '看清 AI 理解的目标和边界，随时纠正并核对结果',
+      'welcome.title': '觉得 MyIntent 有用？',
+      'welcome.body': '欢迎到 GitHub 给项目点个 Star，让更多人发现它。',
+      'welcome.star': '去 GitHub 点 Star',
+      'welcome.later': '知道了',
+      'welcome.close': '关闭',
       modeGroup: '提问模式',
       'mode.deep': '深问',
       'mode.balance': '平衡',
@@ -374,6 +384,11 @@ window.__ModuleLoader__.load({
       'route.collapse': 'Collapse this reminder',
       'route.savedOnly': 'Saved as a requirement. Not delivered yet.',
       subtitle: 'See the goal and boundaries the AI understands, correct them, and check the result.',
+      'welcome.title': 'Finding MyIntent useful?',
+      'welcome.body': 'Give the project a star on GitHub to help more people discover it.',
+      'welcome.star': 'Star on GitHub',
+      'welcome.later': 'Got it',
+      'welcome.close': 'Close',
       modeGroup: 'Questioning mode',
       'mode.deep': 'Deep ask',
       'mode.balance': 'Balanced',
@@ -572,6 +587,7 @@ window.__ModuleLoader__.load({
       clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2',
       back: 'M4 11h10a6 6 0 0 1 0 12M4 11l5-5m-5 5 5 5',
       next: 'm9 6 6 6-6 6',
+      star: 'm12 3 2.8 5.7 6.3 .9-4.6 4.4 1.1 6.3L12 17.3 6.4 20.3l1.1-6.3L2.9 9.6l6.3-.9Z',
     }
     function mark(name) {
       return h('svg', {
@@ -881,6 +897,126 @@ window.__ModuleLoader__.load({
 @media (prefers-reduced-motion: reduce) {
   .ir-root * { transition: none !important; animation: none !important; }
   .ir-root button:enabled:active, .ir-root summary:active { transform: none; }
+}
+.ir-welcome {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  overflow-y: auto;
+  background: color-mix(in srgb, var(--dsw-alias-bg-overlay) 72%, transparent);
+  container-type: normal;
+}
+.ir-welcome-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  width: min(100%, 420px);
+  padding: 24px;
+  border: 1px solid var(--ir-line);
+  border-radius: 20px;
+  background: var(--ir-paper);
+  box-shadow: 0 20px 60px color-mix(in srgb, var(--ir-ink) 20%, transparent);
+}
+.ir-welcome-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--ir-pen) 12%, var(--ir-paper));
+  color: var(--ir-pen);
+}
+.ir-welcome-badge .ir-icon { width: 22px; height: 22px; }
+.ir-welcome-title {
+  margin: 2px 0 0;
+  font-size: var(--ir-text-lg);
+  font-weight: 650;
+  line-height: 1.35;
+  color: var(--ir-ink);
+}
+.ir-welcome-body {
+  margin: 0;
+  font-size: var(--ir-text-md);
+  line-height: 1.65;
+  color: var(--ir-note);
+  max-width: 30em;
+  text-wrap: pretty;
+}
+.ir-welcome-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 8px;
+}
+.ir-root .ir-welcome-star, .ir-root .ir-welcome-later {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid transparent;
+  border-radius: 12px;
+  font: inherit;
+  font-size: var(--ir-text-md);
+  font-weight: 600;
+  line-height: 1.4;
+  text-decoration: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: transform 120ms cubic-bezier(.23,1,.32,1), background-color 120ms ease, border-color 120ms ease;
+}
+.ir-root .ir-welcome-star {
+  background: var(--ir-pen);
+  border-color: var(--ir-pen);
+  color: var(--ir-paper);
+}
+.ir-root .ir-welcome-star:hover {
+  background: color-mix(in srgb, var(--ir-pen) 88%, var(--ir-ink));
+  border-color: var(--ir-pen);
+  color: var(--ir-paper);
+}
+.ir-root .ir-welcome-star:active { transform: scale(.97); }
+.ir-root .ir-welcome-later {
+  background: var(--ir-raised);
+  border-color: var(--ir-line);
+  color: var(--ir-ink);
+}
+.ir-root .ir-welcome-later:hover {
+  background: color-mix(in srgb, var(--ir-ink) 6%, var(--ir-raised));
+  border-color: var(--ir-line);
+}
+.ir-root .ir-welcome-close {
+  position: absolute;
+  inset-block-start: 12px;
+  inset-inline-end: 12px;
+  width: 36px;
+  height: 36px;
+  min-height: 36px;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ir-note);
+}
+.ir-root .ir-welcome-close:hover { color: var(--ir-ink); }
+.ir-welcome-star:focus-visible, .ir-welcome-later:focus-visible { outline: 2px solid var(--ir-pen); outline-offset: 2px; }
+@media (max-width: 440px) {
+  .ir-welcome { padding: 14px; }
+  .ir-welcome-card { padding: 20px; }
+  .ir-welcome-actions > * { flex: 1 1 100%; }
+}
+@media (pointer: coarse) {
+  .ir-root .ir-welcome-close, .ir-root .ir-welcome-star, .ir-root .ir-welcome-later { min-height: 44px; }
 }`
 
     function createObservable(initial) {
@@ -2492,6 +2628,125 @@ window.__ModuleLoader__.load({
       )
     }
 
+    const WELCOME_SEEN_KEY = 'dsh-myintent.welcome.v1'
+    const PROJECT_URL = 'https://github.com/angel291592/dsh-myintent'
+
+    function hasSeenWelcome() {
+      try {
+        return window.localStorage.getItem(WELCOME_SEEN_KEY) === '1'
+      } catch {
+        return false
+      }
+    }
+
+    function rememberWelcome() {
+      try {
+        window.localStorage.setItem(WELCOME_SEEN_KEY, '1')
+      } catch { /* dismissing still hides the card in this view */ }
+    }
+
+    function IntentWelcome({ t }) {
+      const [open, setOpen] = useState(() => !hasSeenWelcome())
+      const closeRef = useRef(null)
+      const starRef = useRef(null)
+      const laterRef = useRef(null)
+      const titleId = useId()
+      const bodyId = useId()
+      const dismiss = useCallback(() => {
+        rememberWelcome()
+        setOpen(false)
+      }, [])
+
+      useEffect(() => {
+        if (!open) return undefined
+        const previous = typeof document !== 'undefined' ? document.activeElement : null
+        const controls = () => [closeRef.current, starRef.current, laterRef.current].filter(Boolean)
+        const items = controls()
+        const primary = starRef.current ?? items[0]
+        if (primary !== undefined && typeof primary.focus === 'function') primary.focus()
+        const onFocusIn = event => {
+          const tabs = controls()
+          if (tabs.length === 0 || tabs.includes(event.target)) return
+          const fallback = starRef.current ?? tabs[0]
+          if (typeof fallback.focus === 'function') fallback.focus()
+        }
+        const onKey = event => {
+          if (typeof event.stopImmediatePropagation === 'function') event.stopImmediatePropagation()
+          else if (typeof event.stopPropagation === 'function') event.stopPropagation()
+          if (event.key === 'Escape') {
+            if (typeof event.preventDefault === 'function') event.preventDefault()
+            dismiss()
+            return
+          }
+          if (event.key !== 'Tab') return
+          const tabs = controls()
+          if (tabs.length === 0) return
+          const active = typeof document !== 'undefined' ? document.activeElement : null
+          const index = tabs.indexOf(active)
+          const next = event.shiftKey
+            ? tabs[index <= 0 ? tabs.length - 1 : index - 1]
+            : tabs[index === -1 || index === tabs.length - 1 ? 0 : index + 1]
+          if (typeof event.preventDefault === 'function') event.preventDefault()
+          next.focus()
+        }
+        if (typeof window !== 'undefined' && typeof window.addEventListener === 'function') {
+          window.addEventListener('keydown', onKey, true)
+        }
+        if (typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+          document.addEventListener('focusin', onFocusIn, true)
+        }
+        return () => {
+          if (typeof window !== 'undefined' && typeof window.removeEventListener === 'function') {
+            window.removeEventListener('keydown', onKey, true)
+          }
+          if (typeof document !== 'undefined' && typeof document.removeEventListener === 'function') {
+            document.removeEventListener('focusin', onFocusIn, true)
+          }
+          if (previous !== null && typeof previous.focus === 'function') previous.focus()
+        }
+      }, [open, dismiss])
+
+      if (!open) return null
+      const overlay = h('div', {
+        className: 'ir-root ir-welcome',
+        onMouseDown: event => { if (event.target === event.currentTarget) dismiss() },
+      },
+        h('style', null, CSS),
+        h('section', {
+          className: 'ir-welcome-card',
+          role: 'dialog',
+          'aria-modal': true,
+          'aria-labelledby': titleId,
+          'aria-describedby': bodyId,
+        },
+          h('button', {
+            ref: closeRef,
+            type: 'button',
+            className: 'ir-welcome-close',
+            'aria-label': t('welcome.close'),
+            onClick: dismiss,
+          }, mark('cross')),
+          h('div', { className: 'ir-welcome-badge' }, mark('star')),
+          h('h2', { id: titleId, className: 'ir-welcome-title' }, t('welcome.title')),
+          h('p', { id: bodyId, className: 'ir-welcome-body' }, t('welcome.body')),
+          h('div', { className: 'ir-actions ir-welcome-actions' },
+            h('a', {
+              ref: starRef,
+              className: 'ir-btn-primary ir-welcome-star',
+              href: PROJECT_URL,
+              target: '_blank',
+              rel: 'noopener noreferrer',
+              onClick: dismiss,
+            }, mark('star'), t('welcome.star')),
+            h('button', { ref: laterRef, type: 'button', className: 'ir-welcome-later', onClick: dismiss }, t('welcome.later')),
+          ),
+        ),
+      )
+      return createPortal !== null && typeof document !== 'undefined' && document.body
+        ? createPortal(overlay, document.body)
+        : overlay
+    }
+
     return {
       inject: ['slots', 'locale'],
       apply(ctx) {
@@ -2572,6 +2827,14 @@ window.__ModuleLoader__.load({
             closeInline: () => store.setInline(sessionId, false),
           }),
         }, IntentDock))
+
+        ctx.slots.inject('conversation.input.dock', () => ctx.slots.register({
+          name: 'conversation.input.dock',
+          id: 'dsh-myintent-welcome',
+          order: 31,
+          locale: NS,
+          inject: () => ({ t }),
+        }, IntentWelcome))
 
         ctx.inject(['slots', 'locale', 'sidebarRight', 'sidebarRightTabs', 'sessions'], (scope) => {
           const sidebar = scope.get('sidebarRight')

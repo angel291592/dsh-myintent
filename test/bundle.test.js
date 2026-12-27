@@ -10,18 +10,20 @@ const read = relative => fs.readFileSync(path.join(root, relative), 'utf8')
 const exists = relative => fs.existsSync(path.join(root, relative))
 const plain = value => JSON.parse(JSON.stringify(value))
 
-function loadClientModule(innerWidth = 1200, reactImpl) {
+function loadClientModule(innerWidth = 1200, reactImpl, globals = {}) {
   const source = read('client.js')
   let loaded
   const sandbox = {
     window: {
       innerWidth,
+      ...(globals.window ?? {}),
       __ModuleLoader__: {
         load(definition) { loaded = definition },
       },
     },
     console,
     crypto: { randomUUID: () => '00000000-0000-4000-8000-000000000000' },
+    ...(globals.document === undefined ? {} : { document: globals.document }),
   }
   vm.createContext(sandbox)
   vm.runInContext(source, sandbox, { filename: 'client.js' })
@@ -37,6 +39,7 @@ function loadClientModule(innerWidth = 1200, reactImpl) {
   }
   const module = loaded.factory(name => {
     if (name === 'react') return React
+    if (name === 'react-dom' && globals.reactDom !== undefined) return globals.reactDom
     throw new Error(`unexpected require: ${name}`)
   })
   return { id: loaded.id, module }
@@ -62,7 +65,11 @@ function observable(initial) {
 
 function createClientRuntime(options = {}) {
   const innerWidth = options.innerWidth ?? 1200
-  const { id, module } = loadClientModule(innerWidth, options.react)
+  const { id, module } = loadClientModule(innerWidth, options.react, {
+    window: options.window,
+    document: options.document,
+    reactDom: options.reactDom,
+  })
   const registrations = []
   const tabTypes = []
   const localeDictionaries = {}
@@ -186,6 +193,7 @@ function createClientRuntime(options = {}) {
     id, module, ctx, sidebar, sessions, faces, bindSession, registrations,
     tabTypes, localeDictionaries, remoteCalls, cleanups, dock, panel,
     dockInjected: sessionId => dock.definition.inject(sessionId),
+    welcome: registrations.find(entry => entry.definition.id === 'dsh-myintent-welcome'),
     panelInjected: sessionId => {
       if (panel === undefined) throw new Error('no sidebar panel registration')
       return panel.definition.inject(sessionId)
@@ -201,12 +209,12 @@ function createClientRuntime(options = {}) {
 test('manifest, patch, exports, files and icon form a local DSH bundle', () => {
   const pkg = JSON.parse(read('package.json'))
   assert.equal(pkg.name, 'dsh-myintent')
-  assert.equal(pkg.version, '3.1.0')
+  assert.equal(pkg.version, '3.2.0')
   assert.equal(Object.hasOwn(pkg, 'private'), false)
   assert.equal(pkg.type, 'module')
   assert.equal(pkg.license, 'MIT')
   assert.deepEqual(pkg.repository, { type: 'git', url: 'git+https://github.com/angel291592/dsh-myintent.git' })
-  assert.equal(pkg.engines.dsh, '^0.3.0-rc.5')
+  assert.equal(pkg.engines.dsh, '^0.3.0-rc.5 || ^0.4.0-rc.1')
   assert.equal(pkg.description, 'See the key decisions and actions AI records, steer the work, and check what remains unverified.')
   assert.equal(pkg.dependencies, undefined)
   assert.equal(pkg.peerDependencies, undefined)
@@ -263,10 +271,10 @@ test('locale resources are bilingual, user-facing only, and icon/detail conventi
   assert.equal(npmReadme.includes('**An AI check isn’t your acceptance: the plugin doesn’t run your tests, and important facts still need verification at the source.**'), true)
   assert.equal(npmReadme.includes('npx skills add'), false)
   assert.equal(npmReadme.includes('# dsh-myintent'), true)
-  assert.equal(npmReadme.includes('dsh plugin --profile <profile> add dsh-myintent@3.1.0'), true)
+  assert.equal(npmReadme.includes('dsh plugin --profile <profile> add dsh-myintent@3.2.0'), true)
   assert.equal(npmReadme.includes('dsh plugin --profile <profile> remove dsh-intent-router'), true)
   assert.equal(npmReadme.includes('dsh plugin --profile <配置名> remove dsh-intent-router'), true)
-  assert.equal(npmReadme.includes('dsh plugin --profile <配置名> add dsh-myintent@3.1.0'), true)
+  assert.equal(npmReadme.includes('dsh plugin --profile <配置名> add dsh-myintent@3.2.0'), true)
   assert.equal(npmReadme.includes('empty.waitingBody'), false)
   assert.equal(npmReadme.includes('AI开始处理后，会把对任务的理解写在这里并持续更新'), true)
   assert.equal(npmReadme.includes('Once the AI starts working on the task, its understanding will appear here and keep updating.'), true)
@@ -277,7 +285,7 @@ test('locale resources are bilingual, user-facing only, and icon/detail conventi
   assert.match(client, /subtitle: '看清 AI 理解的目标和边界，随时纠正并核对结果'/u)
   assert.doesNotMatch(client, /dangerouslySetInnerHTML|innerHTML\s*=|eval\(|new Function/iu)
   const requires = [...client.matchAll(/require\(([^)]+)\)/gu)].map(match => match[1].trim())
-  assert.deepEqual(requires, ["'react'"], 'only React is required; no Harness package is imported')
+  assert.deepEqual(requires, ["'react'", "'react-dom'"], 'React is required and react-dom is an optional portal fallback; no Harness package is imported')
   assert.match(client, /window\.__ModuleLoader__\.load\(\{\s*id: 'dsh-myintent'/u)
   assert.match(client, /focus-visible/u)
   assert.match(client, /prefers-reduced-motion/u)
@@ -425,14 +433,153 @@ test('manual open uses the right sidebar when foreground and falls back inline w
 
 test('dock still registers and falls back inline when sidebar services are absent', () => {
   const runtime = createClientRuntime({ noSidebar: true, innerWidth: 1200 })
-  assert.equal(runtime.registrations.length, 1)
-  assert.equal(runtime.registrations[0].definition.name, 'conversation.input.dock')
+  const dockEntries = runtime.registrations.filter(entry => entry.definition.name === 'conversation.input.dock')
+  assert.deepEqual(dockEntries.map(entry => entry.definition.id), ['dsh-myintent', 'dsh-myintent-welcome'])
+  assert.deepEqual(dockEntries.map(entry => entry.definition.order), [30, 31])
   assert.equal(runtime.tabTypes.length, 0)
   const dock = runtime.dockInjected('session-1')
   dock.openManual()
   assert.equal(dock.hooks.inlineOpen.getSnapshot(), true)
   dock.closeInline()
   assert.equal(dock.hooks.inlineOpen.getSnapshot(), false)
+})
+
+test('first-use welcome offers a safe GitHub star link with accessible content', () => {
+  const harness = createWelcomeHarness()
+  const runtime = harness.runtime
+  assert.equal(runtime.tabTypes.length, 0)
+  const tree = harness.tree()
+  assert.equal(tree.props.className, 'ir-root ir-welcome')
+  const card = findByClass(tree, 'ir-welcome-card')
+  assert.equal(card.type, 'section')
+  assert.equal(card.props.role, 'dialog')
+  assert.equal(card.props['aria-modal'], true)
+  const title = findByClass(tree, 'ir-welcome-title')
+  const body = findByClass(tree, 'ir-welcome-body')
+  assert.equal(card.props['aria-labelledby'], title.props.id)
+  assert.equal(card.props['aria-describedby'], body.props.id)
+  assert.equal(nodeText(title), harness.t('welcome.title'))
+  assert.equal(nodeText(body), harness.t('welcome.body'))
+
+  const star = findByClass(tree, 'ir-welcome-star')
+  assert.equal(star.type, 'a')
+  assert.equal(star.props.href, 'https://github.com/angel291592/dsh-myintent')
+  assert.equal(star.props.target, '_blank')
+  assert.equal(star.props.rel, 'noopener noreferrer')
+  assert.equal(nodeText(star), harness.t('welcome.star'))
+  assert.equal(harness.doc.activeElement, star)
+  assert.equal(findByClass(tree, 'ir-welcome-close').props['aria-label'], harness.t('welcome.close'))
+  assert.equal(nodeText(findByClass(tree, 'ir-welcome-later')), harness.t('welcome.later'))
+})
+
+test('first-use welcome portals above the host layout when createPortal is available', () => {
+  const harness = createWelcomeHarness({ portal: true })
+  assert.equal(harness.portalCalls.length, 1)
+  assert.equal(harness.portalCalls[0].container, harness.doc.body)
+  assert.equal(harness.portalCalls[0].node.props.className, 'ir-root ir-welcome')
+  assert.equal(findByClass(harness.tree(), 'ir-welcome-card').props.role, 'dialog')
+  findByClass(harness.tree(), 'ir-welcome-later').props.onClick()
+  assert.equal(harness.tree(), null)
+  assert.equal(harness.portalCalls.length, 1)
+})
+
+test('welcome dismisses once, restores prior focus, and stays closed after relogin', () => {
+  const viaEscape = createWelcomeHarness()
+  const escape = viaEscape.key('Escape')
+  assert.equal(escape.defaultPrevented, true)
+  assert.equal(viaEscape.tree(), null)
+  assert.equal(viaEscape.stored.get('dsh-myintent.welcome.v1'), '1')
+  assert.equal(viaEscape.keydown.size, 0)
+  assert.equal(viaEscape.doc.activeElement, viaEscape.trigger)
+
+  const laterSeen = createWelcomeHarness({ seen: true })
+  assert.equal(laterSeen.tree(), null)
+  assert.equal(laterSeen.keydown.size, 0)
+
+  const viaButton = createWelcomeHarness()
+  findByClass(viaButton.tree(), 'ir-welcome-later').props.onClick()
+  assert.equal(viaButton.tree(), null)
+  assert.equal(viaButton.stored.get('dsh-myintent.welcome.v1'), '1')
+  assert.equal(viaButton.doc.activeElement, viaButton.trigger)
+
+  const viaLink = createWelcomeHarness()
+  findByClass(viaLink.tree(), 'ir-welcome-star').props.onClick()
+  assert.equal(viaLink.tree(), null)
+  assert.equal(viaLink.stored.get('dsh-myintent.welcome.v1'), '1')
+
+  const viaBackdrop = createWelcomeHarness()
+  const backdrop = viaBackdrop.tree()
+  const card = findByClass(backdrop, 'ir-welcome-card')
+  backdrop.props.onMouseDown({ target: card, currentTarget: backdrop })
+  assert.notEqual(viaBackdrop.tree(), null)
+  backdrop.props.onMouseDown({ target: backdrop, currentTarget: backdrop })
+  assert.equal(viaBackdrop.tree(), null)
+  assert.equal(viaBackdrop.stored.get('dsh-myintent.welcome.v1'), '1')
+})
+
+test('welcome traps Tab and Shift+Tab between its three controls', () => {
+  const harness = createWelcomeHarness()
+  const tree = harness.tree()
+  const close = findByClass(tree, 'ir-welcome-close')
+  const star = findByClass(tree, 'ir-welcome-star')
+  const later = findByClass(tree, 'ir-welcome-later')
+  assert.equal(harness.doc.activeElement, star)
+
+  const middle = harness.key('Tab')
+  assert.equal(middle.defaultPrevented, true)
+  assert.equal(harness.doc.activeElement, later)
+  const forward = harness.key('Tab', true)
+  assert.equal(forward.defaultPrevented, true)
+  assert.equal(harness.doc.activeElement, star)
+  const wrap = harness.key('Tab')
+  assert.equal(wrap.defaultPrevented, true)
+  assert.equal(harness.doc.activeElement, later)
+  harness.doc.activeElement = close
+  harness.key('Tab', true)
+  assert.equal(harness.doc.activeElement, later)
+  harness.doc.activeElement = close
+  harness.key('Tab')
+  assert.equal(harness.doc.activeElement, star)
+  const toLater = harness.key('Tab')
+  assert.equal(toLater.defaultPrevented, true)
+  assert.equal(harness.doc.activeElement, later)
+  const toClose = harness.key('Tab')
+  assert.equal(toClose.defaultPrevented, true)
+  assert.equal(harness.doc.activeElement, close)
+
+  harness.doc.activeElement = harness.trigger
+  assert.equal(harness.key('Tab', true).defaultPrevented, true)
+  assert.equal(harness.doc.activeElement, later)
+  harness.doc.activeElement = harness.trigger
+  assert.equal(harness.key('Tab').defaultPrevented, true)
+  assert.equal(harness.doc.activeElement, close)
+  harness.unmount()
+  assert.equal(harness.keydown.size, 0)
+})
+
+test('welcome keeps focus inside and isolates Escape from the host', () => {
+  const harness = createWelcomeHarness()
+  const tree = harness.tree()
+  const star = findByClass(tree, 'ir-welcome-star')
+  harness.trigger.focus()
+  assert.equal(harness.doc.activeElement, star)
+
+  const escape = harness.key('Escape')
+  assert.equal(escape.defaultPrevented, true)
+  assert.equal(escape.immediateStopped, true)
+  assert.equal(harness.hostKeys, 0)
+  assert.equal(harness.tree(), null)
+})
+
+test('welcome tolerates blocked storage while showing and dismissing', () => {
+  const blockedRead = createWelcomeHarness({ getThrows: true })
+  assert.notEqual(blockedRead.tree(), null)
+  findByClass(blockedRead.tree(), 'ir-welcome-later').props.onClick()
+  assert.equal(blockedRead.tree(), null)
+  const blockedWrite = createWelcomeHarness({ setThrows: true })
+  assert.notEqual(blockedWrite.tree(), null)
+  blockedWrite.key('Escape')
+  assert.equal(blockedWrite.tree(), null)
 })
 
 test('auto-open fires once for a live first request on wide empty foreground and never for baselines', () => {
@@ -650,6 +797,198 @@ function createRenderFixture(options = {}) {
     return value
   }
   return { runtime, React, render, t, dictionaries, locale }
+}
+
+// Executes effects and rerenders a single component so the one-time welcome
+// dialog can be checked for focus, keyboard dismissal and local persistence.
+function createWelcomeHarness(options = {}) {
+  const stored = new Map()
+  if (options.seen === true) stored.set('dsh-myintent.welcome.v1', '1')
+  const keydown = new Set()
+  const win = {
+    innerWidth: 1200,
+    localStorage: {
+      getItem(key) {
+        if (options.getThrows === true) throw new Error('blocked')
+        return stored.get(key) ?? null
+      },
+      setItem(key, value) {
+        if (options.setThrows === true) throw new Error('blocked')
+        stored.set(key, String(value))
+      },
+    },
+    addEventListener(type, listener) {
+      if (type === 'keydown') keydown.add(listener)
+    },
+    removeEventListener(type, listener) {
+      if (type === 'keydown') keydown.delete(listener)
+    },
+  }
+  const doc = { activeElement: null }
+  const focusin = new Set()
+  const portalCalls = []
+  let reactDom
+  if (options.portal === true) {
+    doc.body = { nodeType: 1 }
+    reactDom = {
+      createPortal(node, container) {
+        portalCalls.push({ node, container })
+        return node
+      },
+    }
+  }
+  const trigger = { id: 'previous-focus' }
+  function focusNode(node) {
+    if (doc.activeElement === node) return
+    doc.activeElement = node
+    for (const listener of [...focusin]) listener({ target: node })
+  }
+  trigger.focus = () => focusNode(trigger)
+  doc.activeElement = trigger
+  doc.addEventListener = (type, listener) => { if (type === 'focusin') focusin.add(listener) }
+  doc.removeEventListener = (type, listener) => { if (type === 'focusin') focusin.delete(listener) }
+
+  const slots = []
+  let cursor = 0
+  let rendering = false
+  let pendingEffects = []
+  let rootTree = null
+  let component = null
+  let componentProps = null
+  const sameDeps = (a, b) => Array.isArray(a) && Array.isArray(b)
+    && a.length === b.length && a.every((value, index) => Object.is(value, b[index]))
+  const normalizeChildren = children => children.flat(Infinity)
+    .filter(child => child !== null && child !== undefined && child !== false)
+
+  const React = {
+    Fragment: 'Fragment',
+    createElement(type, props, ...children) {
+      return { type, props: props ?? {}, children: normalizeChildren(children) }
+    },
+    useState(initial) {
+      if (!(cursor in slots)) {
+        slots[cursor] = { kind: 'state', value: typeof initial === 'function' ? initial() : initial }
+      }
+      const slot = slots[cursor++]
+      const set = next => {
+        if (rendering) throw new Error('state update during render')
+        const value = typeof next === 'function' ? next(slot.value) : next
+        if (Object.is(value, slot.value)) return
+        slot.value = value
+        rerender()
+      }
+      return [slot.value, set]
+    },
+    useEffect(run, deps) {
+      const index = cursor++
+      const slot = slots[index]
+      if (slot === undefined || !sameDeps(slot.deps, deps)) pendingEffects.push({ index, run, deps })
+    },
+    useRef(initial) {
+      if (!(cursor in slots)) slots[cursor] = { kind: 'ref', current: initial }
+      return slots[cursor++]
+    },
+    useMemo(factory, deps) {
+      const index = cursor++
+      const slot = slots[index]
+      if (slot === undefined || !sameDeps(slot.deps, deps)) {
+        slots[index] = { kind: 'memo', deps, value: factory() }
+      }
+      return slots[index].value
+    },
+    useCallback(callback, deps) {
+      const index = cursor++
+      const slot = slots[index]
+      if (slot === undefined || !sameDeps(slot.deps, deps)) slots[index] = { kind: 'callback', deps, callback }
+      return slots[index].callback
+    },
+    useId() {
+      const index = cursor++
+      if (!(index in slots)) slots[index] = { kind: 'id', value: `:ir-welcome-${index}:` }
+      return slots[index].value
+    },
+  }
+
+  const linkRefs = node => {
+    if (node === null || typeof node !== 'object') return
+    if (node.props?.ref !== null && typeof node.props?.ref === 'object') {
+      node.props.ref.current = node
+      node.focus = () => focusNode(node)
+    }
+    for (const child of node.children ?? []) linkRefs(child)
+  }
+
+  function rerender() {
+    rendering = true
+    cursor = 0
+    pendingEffects = []
+    let tree
+    try {
+      tree = component({ ...componentProps, children: undefined })
+    } finally {
+      rendering = false
+    }
+    rootTree = tree
+    linkRefs(rootTree)
+    for (const pending of pendingEffects) {
+      const slot = slots[pending.index] ?? { kind: 'effect', deps: undefined, cleanup: null }
+      if (typeof slot.cleanup === 'function') slot.cleanup()
+      slot.deps = pending.deps
+      const cleanup = pending.run()
+      slot.cleanup = typeof cleanup === 'function' ? cleanup : null
+      slots[pending.index] = slot
+    }
+    return rootTree
+  }
+
+  const runtime = createClientRuntime({ noSidebar: true, react: React, window: win, document: doc, reactDom })
+  let hostKeys = 0
+  const dictionaries = runtime.localeDictionaries.intentRouter
+  const t = (key, params) => {
+    let value = dictionaries.zh[key] ?? key
+    if (params !== undefined) {
+      value = value.replace(/\{([a-zA-Z0-9_]+)\}/gu, (match, name) => params[name] === undefined ? match : String(params[name]))
+    }
+    return value
+  }
+  component = runtime.welcome.component
+  componentProps = { t }
+  rerender()
+
+  return {
+    runtime,
+    doc,
+    trigger,
+    t,
+    stored,
+    keydown,
+    get hostKeys() { return hostKeys },
+    portalCalls,
+    tree: () => rootTree,
+    key(key, shiftKey = false) {
+      const event = {
+        key,
+        shiftKey,
+        defaultPrevented: false,
+        immediateStopped: false,
+        preventDefault() { this.defaultPrevented = true },
+        stopPropagation() {},
+        stopImmediatePropagation() { this.immediateStopped = true },
+      }
+      for (const listener of [...keydown]) {
+        listener(event)
+        if (event.immediateStopped) break
+      }
+      if (!event.immediateStopped) hostKeys++
+      return event
+    },
+    unmount() {
+      for (const slot of slots) {
+        if (typeof slot?.cleanup === 'function') slot.cleanup()
+        if (slot !== undefined) slot.cleanup = null
+      }
+    },
+  }
 }
 
 function renderDock(fixture, options = {}) {
@@ -1181,7 +1520,7 @@ test('dock entry button reuses openManual without sending intent and falls back 
   const noSidebarTree = renderDock(noSidebar, { view, send })
   findByClass(noSidebarTree, 'ir-dock-open').props.onClick()
   assert.equal(noSidebar.runtime.dockInjected('session-1').hooks.inlineOpen.getSnapshot(), true)
-  assert.equal(noSidebar.runtime.registrations.length, 1)
+  assert.equal(noSidebar.runtime.registrations.filter(entry => entry.definition.name === 'conversation.input.dock').length, 2)
   assert.equal(noSidebar.runtime.tabTypes.length, 0)
   assert.equal(sendCalls, 0)
   assert.equal(noSidebar.runtime.remoteCalls.length, 0)

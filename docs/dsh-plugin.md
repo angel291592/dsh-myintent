@@ -1,8 +1,8 @@
 # dsh-myintent for DeepSeek Harness (plugin)
 
 This page is the module guide for the DeepSeek Harness (DSH) plugin in this repository. The
-plugin in this repository is `dsh-myintent` 3.1.0 (MIT, targeting DeepSeek Harness
-`^0.3.0-rc.5`). The [npm versions](https://www.npmjs.com/package/dsh-myintent?activeTab=versions)
+plugin in this repository is `dsh-myintent` 3.2.0 (MIT, targeting DeepSeek Harness
+`^0.3.0-rc.5 || ^0.4.0-rc.1`). The [npm versions](https://www.npmjs.com/package/dsh-myintent?activeTab=versions)
 and [GitHub releases](https://github.com/angel291592/dsh-myintent/releases) list published artifacts.
 Match the package version to its `dsh-myintent@` tag, not the separate Skill's `v` tags. The
 pre-2.0.0 package name `dsh-intent-router` and its `1.x` releases remain historical and are not
@@ -17,7 +17,7 @@ not require it, install it, or write `.intent/` files. Both can be present in th
 |---|---|---|
 | Bundle manifest | `package.json`, `cordis.patch.yml` | Declares the DSH bundle, exports, host/client entries, locale and icon files, and a single inserted plugin row named `dsh-myintent`. |
 | Host entry | `index.js`, `src/contract.js`, `src/projection.js`, `src/commands.js`, `src/tool.js`, `src/reminder.js` | Registers one session projection, one command, and one tool after the projection handle is ready, plus one conditional system-prompt section that exists only while a root session has no goal yet. Pure ESM; no build step and no runtime dependency list. |
-| Client entry | `client.js` | A single browser factory loaded through `window.__ModuleLoader__.load`. It hard-injects `slots` and `locale`; sidebar services and `remote.commands` are attached through optional `ctx.inject`, so a missing sidebar or remote namespace leaves the dock usable and reports unavailable rather than throwing. It imports only React. |
+| Client entry | `client.js` | A single browser factory loaded through `window.__ModuleLoader__.load`. Its `module.inject` declares the `slots` and `locale` services; sidebar and command bindings are resolved through `ctx.get` and `ctx.inject`, so a missing sidebar leaves the dock usable and reports unavailable rather than throwing. It uses React and optionally `react-dom` to portal the welcome card above the host layout when available, falling back to an in-place overlay. |
 | Locale and icon | `locale/zh.json`, `locale/en.json`, `icon.svg` | Bilingual metadata (the display title is `dsh-myintent` in both languages) and a self-contained 36×36 SVG icon. |
 
 The published files whitelist contains only `index.js`, `client.js`, `src`, `cordis.patch.yml`,
@@ -237,22 +237,37 @@ neither state creates or saves a goal.
 
 ## Interface behavior
 
-**Version 3.0.0 interface.** Source inspection and offline tests with a lightweight React tree do
+**Version 3.2.0 interface.** Source inspection and offline tests with a lightweight React tree do
 not establish live rendered pixels, contrast, or screen-reader output. [Release status](#release-status)
-records the environment and limits of the checks actually performed for 3.0.0. The earlier 2.0.0
-interface is historical.
+records the environment and limits of the checks actually performed. The 3.0.0 interface and
+earlier are historical.
 
 The client registers:
 
 - a `conversation.input.dock` list entry (`id: dsh-myintent`, order `30`) that shows the
   always-available strip while the pane is not visible, with a guided entry button and the existing
   mode selector;
+- a second `conversation.input.dock` entry (`id: dsh-myintent-welcome`, order `31`) rendering the
+  first-use thank-you card. When `react-dom`'s `createPortal` is available it mounts on
+  `document.body` above the host layout; otherwise it renders in place. Dismissal is stored in the browser under
+  `dsh-myintent.welcome.v1`; it is not written into a session, projection, or DSH settings file.
+  If browser storage is unavailable, dismissal still hides the card for the current mounted view;
 - a `sidebar.right.pane.tab` entry with key `dsh-myintent` and one sidebar tab type whose
   kind is `intent-router`.
 
 Both use the same editor content. The panel and strip are disabled without a session id, so no
 old session is written when no main session is on screen.
 
+- **First-use thank-you card.** The welcome slot renders a modal card above the page when this
+  browser has no stored dismissal (`dsh-myintent.welcome.v1`). “Star on GitHub” is a plain link to
+  the public repository with `target="_blank"` and `rel="noopener noreferrer"`; it does not send
+  a chat message, save an intent, or wake the AI. “Got it”, the close button, Escape, or clicking
+  the backdrop dismisses the card and stores the dismissal locally. If storage is unavailable,
+  dismissal still hides the card for the mounted view. While open, focus starts on the GitHub
+  link, Tab and Shift+Tab stay within the card's controls, and focus outside it returns to the
+  link; closing restores the element focused before opening when it is still connected. It uses
+  the same host theme tokens as the pane. It is a separate dock entry, so it never replaces the
+  intent strip or another plugin's slot.
 - **One entry, two layers.** The collapsed strip shows the most important change; the pane is the
   expanded view. When direction records exist, the current approach comes first, while the
   requirements stay available under a collapsed "Your requirements · <goal>" group; editing or a
@@ -395,6 +410,9 @@ old session is written when no main session is on screen.
 ## Install from npm, verification, and recovery
 
 ### Release status
+
+**Candidate 3.2.0 — prepared 2026-12-27.** Verification results and the publication record will be
+added here after the candidate passes its checks and the release workflow completes.
 
 **Published 3.1.0 — 2026-12-24.** npm `latest` is `dsh-myintent@3.1.0`, and the public,
 non-draft, non-prerelease, latest GitHub Release is [dsh-myintent@3.1.0](https://github.com/angel291592/dsh-myintent/releases/tag/dsh-myintent%403.1.0).
@@ -659,16 +677,18 @@ plugin screenshots were removed from the repository when the 2.0.0 interface rep
 
 ### Install and inspect
 
-The current release is `dsh-myintent@3.1.0`. It adds the conditional first-draft reminder and the
-honest waiting copy described above while keeping the 3.0.0 direction, feedback, and v2 behavior.
+The current release is `dsh-myintent@3.2.0`. It runs on DeepSeek Harness `0.4.0-rc.1` as well as
+the `0.3.0-rc.5` line and adds the optional one-time first-use thank-you card. The conditional
+first-draft reminder, honest waiting copy, direction, feedback, and v2 behavior are unchanged.
 Installation checks below are run only against a candidate built from the verified commit.
 
-Use a recoverable profile for any trial. Install 3.1.0 with
-`dsh plugin --profile <profile> add dsh-myintent@3.1.0`. To upgrade from `dsh-myintent` 3.0.0 or earlier,
-install 3.1.0 in the same profile; saved records remain readable. To upgrade from
+Use a recoverable profile for any trial. Install 3.2.0 with
+`dsh plugin --profile <profile> add dsh-myintent@3.2.0`. To upgrade from `dsh-myintent` 3.1.0,
+install 3.2.0 in the same profile; saved records and their format are unchanged. To upgrade from 3.0.0 or earlier,
+install 3.2.0 in the same profile; saved records remain readable. To upgrade from
 `dsh-intent-router` 1.x, remove the old package first
 (`dsh plugin --profile <profile> remove dsh-intent-router`), then install
-`dsh-myintent@3.1.0`. No batch migration, record rewriting, or per-conversation feature switch is
+`dsh-myintent@3.2.0`. No batch migration, record rewriting, or per-conversation feature switch is
 required. Do not install both package names together.
 
 **Uninstalling the plugin is not the same as rolling back a conversation:** uninstalling stops
@@ -681,12 +701,17 @@ on npm and in GitHub Releases as history; they predate the 3.0.0 direction featu
 overwritten. Do not edit profile files by hand or copy plugin files into DSH.
 
 1. Use a DSH profile you can restore. Confirm DSH satisfies the manifest range
-   (`^0.3.0-rc.5`; 3.1.0 is verified on `0.3.0-rc.5`, earlier releases on `0.3.0-rc.4` and `0.3.0-rc.3`) and record the
+   (`^0.3.0-rc.5 || ^0.4.0-rc.1`; 3.2.0 is verified on `0.4.0-rc.1`, and earlier releases on `0.3.0-rc.5`, `0.3.0-rc.4`, and `0.3.0-rc.3`) and record the
    disable/uninstall path.
 2. Load only the artifact prepared and verified for that trial. Confirm the command exits 0, the
    profile dependency and bundle layer name `dsh-myintent` are present, and the installed
-   package version matches the requested release (`3.1.0`).
+   package version matches the requested release (`3.2.0`).
 3. Open a **new** conversation. Check:
+    - on a first page load with empty browser storage for this site, the one-time thank-you card
+      appears; its GitHub link opens the repository in a new tab with `noopener noreferrer`,
+      close/“Got it”/Escape/backdrop dismiss it, focus stays inside while open and returns after
+      closing, and a reload in the same browser does not show it again; a blocked storage write
+      must still dismiss it for the current mounted view;
     - without a session the dock keeps its disabled guidance and during loading it keeps the
       loading copy; with a first message and no goal it shows "The AI's understanding will appear
       here once it drafts one" / "AI 理解任务后会写在这里" together with the full waiting note
@@ -781,7 +806,7 @@ Do not run paid model evaluations as part of a plugin check.
 
 ## Compatibility and coexistence
 
-- **DSH version.** Manifest engine is `^0.3.0-rc.5`; 3.1.0 is verified on `0.3.0-rc.5`, 3.0.0
+- **DSH version.** Manifest engine is `^0.3.0-rc.5 || ^0.4.0-rc.1`; 3.2.0 is verified on `0.4.0-rc.1`, 3.1.0 is verified on `0.3.0-rc.5`, 3.0.0
   package installation was checked on `0.3.0-rc.4`, and earlier releases on `0.3.0-rc.3`; see
   [Release status](#release-status). If the installed host rejects the version or a required
   service (`sessionProjections`, `commands`, `tools`, `systemPrompt`) is missing, the plugin should
