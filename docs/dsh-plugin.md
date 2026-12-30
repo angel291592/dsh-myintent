@@ -510,6 +510,25 @@ plugin-manager interfaces:
 
 ### Release status
 
+**Release candidate 3.4.0 — not yet published.** The packaged candidate is commit
+`913ffef8eae00f5f5cc2d89651f8bf588e9f0278`. The raw-blob tarball has 18 files and is
+93,682 bytes with SHA-256
+`f3ab1a3702fa99af25459532596902cbedeb7c1abd9a15d6b5723ea4edb982d7`, SHA-1
+`189165ccdfdfc05dd106001ec2d8342b116d9499`, integrity
+`sha512-+tKZ0R6c1XDBRkoiDDXsKtGz7xbm08xqAh95TjbkEtOKncKkFOIqu0ztdmhiyS1dMAjWtSugyNmG3iXjq/40ZA==`,
+and content digest `199f9025bb6c40319b4500c931dbd983113ae4bba8067e0423585bdf39271a97`.
+Twelve syntax checks, all eight Node suites (**156/156**), the offline documentation and
+front-matter checks, and `git diff --check` passed. A separately written acceptance suite frozen
+before the final fixes passed **32/32** across five files. A packaged DeepSeek Harness `0.4.0-rc.2`
+host with a local scripted model endpoint loaded the pilot, injected its guidance, delivered the
+reminder in an outgoing model request, allowed the tool call to complete unblocked, and kept
+classic mode unchanged. The official DSH `0.4.0-rc.2` CLI installed the candidate tarball into a
+fresh process-local profile: the manifest reported version `3.4.0`, engine range
+`^0.3.0-rc.5 || ^0.4.0-rc.1`, and 18 files; `client.js` SHA-256 was
+`87694d31f0eda25dc3d439e2633f61218f6b64c890b908b7278b7c0cf0b77f06`, and `--dump-config`
+included the `dsh-myintent` layer. Removing the plugin cleared the dependency and layer. CI,
+tagging, npm publication, GitHub Release, and public-package checks will be appended once measured.
+
 **Published 3.3.0 — 2026-12-27.** npm `latest` is `dsh-myintent@3.3.0`, and the public, non-draft,
 non-prerelease, latest GitHub Release is
 [dsh-myintent@3.3.0](https://github.com/angel291592/dsh-myintent/releases/tag/dsh-myintent%403.3.0).
@@ -849,8 +868,9 @@ plugin screenshots were removed from the repository when the 2.0.0 interface rep
 
 ### Install and inspect
 
-The current release is `dsh-myintent@3.4.0`. It runs on DeepSeek Harness `0.4.0-rc.1` as well as
-the `0.3.0-rc.5` line and adds optional correction alerts, off by default, in the plugin settings.
+The current release is `dsh-myintent@3.4.0`. It is verified on DeepSeek Harness `0.4.0-rc.2`
+(manifest range `^0.3.0-rc.5 || ^0.4.0-rc.1`) and adds optional correction alerts, off by default,
+in the plugin settings.
 The conditional first-draft reminder, honest waiting copy, direction, feedback, automatic updates,
 and v2 behavior are unchanged.
 Installation checks below are run only against a candidate built from the verified commit.
@@ -874,7 +894,7 @@ on npm and in GitHub Releases as history; they predate the 3.0.0 direction featu
 overwritten. Do not edit profile files by hand or copy plugin files into DSH.
 
 1. Use a DSH profile you can restore. Confirm DSH satisfies the manifest range
-   (`^0.3.0-rc.5 || ^0.4.0-rc.1`; 3.4.0 is verified on `0.4.0-rc.1`, and earlier releases on `0.3.0-rc.5`, `0.3.0-rc.4`, and `0.3.0-rc.3`) and record the
+   (`^0.3.0-rc.5 || ^0.4.0-rc.1`; 3.4.0 is verified on `0.4.0-rc.2`, and earlier releases on `0.3.0-rc.5`, `0.3.0-rc.4`, and `0.3.0-rc.3`) and record the
    disable/uninstall path.
 2. Load only the artifact prepared and verified for that trial. Confirm the command exits 0, the
    profile dependency and bundle layer name `dsh-myintent` are present, and the installed
@@ -995,7 +1015,7 @@ Do not run paid model evaluations as part of a plugin check.
 
 ## Compatibility and coexistence
 
-- **DSH version.** Manifest engine is `^0.3.0-rc.5 || ^0.4.0-rc.1`; 3.4.0 is verified on `0.4.0-rc.1`, 3.3.0 and 3.2.0 are also verified on `0.4.0-rc.1`, 3.1.0 is verified on `0.3.0-rc.5`, 3.0.0
+- **DSH version.** Manifest engine is `^0.3.0-rc.5 || ^0.4.0-rc.1`; 3.4.0 is verified on `0.4.0-rc.2`, 3.3.0 and 3.2.0 are also verified on `0.4.0-rc.1`, 3.1.0 is verified on `0.3.0-rc.5`, 3.0.0
   package installation was checked on `0.3.0-rc.4`, and earlier releases on `0.3.0-rc.3`; see
   [Release status](#release-status). If the installed host rejects the version or a required
   service (`sessionProjections`, `commands`, `tools`, `systemPrompt`) is missing, the plugin should
