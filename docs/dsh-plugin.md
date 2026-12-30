@@ -510,24 +510,46 @@ plugin-manager interfaces:
 
 ### Release status
 
-**Release candidate 3.4.0 — not yet published.** The packaged candidate is commit
-`913ffef8eae00f5f5cc2d89651f8bf588e9f0278`. The raw-blob tarball has 18 files and is
-93,682 bytes with SHA-256
-`f3ab1a3702fa99af25459532596902cbedeb7c1abd9a15d6b5723ea4edb982d7`, SHA-1
-`189165ccdfdfc05dd106001ec2d8342b116d9499`, integrity
-`sha512-+tKZ0R6c1XDBRkoiDDXsKtGz7xbm08xqAh95TjbkEtOKncKkFOIqu0ztdmhiyS1dMAjWtSugyNmG3iXjq/40ZA==`,
-and content digest `199f9025bb6c40319b4500c931dbd983113ae4bba8067e0423585bdf39271a97`.
-Twelve syntax checks, all eight Node suites (**156/156**), the offline documentation and
-front-matter checks, and `git diff --check` passed. A separately written acceptance suite frozen
-before the final fixes passed **32/32** across five files. A packaged DeepSeek Harness `0.4.0-rc.2`
-host with a local scripted model endpoint loaded the pilot, injected its guidance, delivered the
-reminder in an outgoing model request, allowed the tool call to complete unblocked, and kept
-classic mode unchanged. The official DSH `0.4.0-rc.2` CLI installed the candidate tarball into a
-fresh process-local profile: the manifest reported version `3.4.0`, engine range
-`^0.3.0-rc.5 || ^0.4.0-rc.1`, and 18 files; `client.js` SHA-256 was
-`87694d31f0eda25dc3d439e2633f61218f6b64c890b908b7278b7c0cf0b77f06`, and `--dump-config`
-included the `dsh-myintent` layer. Removing the plugin cleared the dependency and layer. CI,
-tagging, npm publication, GitHub Release, and public-package checks will be appended once measured.
+**Published 3.4.0 — 2026-12-31.** npm `latest` is `dsh-myintent@3.4.0`, and the public, non-draft,
+non-prerelease, latest GitHub Release is
+[dsh-myintent@3.4.0](https://github.com/angel291592/dsh-myintent/releases/tag/dsh-myintent%403.4.0).
+The annotated tag object `8eaf915b9a919371e3b98d64dee51ba60376fb9e` peels to commit
+`cca6c21f8cff530b96ce33df14c7641bc783d996`. [CI run 52791847830](https://github.com/angel291592/dsh-myintent/actions/runs/52791847830)
+passed offline-gate on that full commit, and [release run 52792089156](https://github.com/angel291592/dsh-myintent/actions/runs/52792089156)
+completed attempt 1 with every step successful, including raw-blob build, npm Trusted Publishing,
+registry verification, and GitHub Release publication.
+
+- **Published artifact and provenance.** npm reports 18 files; the downloaded public tarball is
+  93,682 bytes with SHA-256
+  `f3ab1a3702fa99af25459532596902cbedeb7c1abd9a15d6b5723ea4edb982d7`, SHA-1
+  `189165ccdfdfc05dd106001ec2d8342b116d9499`, and integrity
+  `sha512-+tKZ0R6c1XDBRkoiDDXsKtGz7xbm08xqAh95TjbkEtOKncKkFOIqu0ztdmhiyS1dMAjWtSugyNmG3iXjq/40ZA==`.
+  The GitHub Release asset has the same name, size, and SHA-256 digest. npm names `GitHub Actions`
+  (`npm-oidc-no-reply@github.com`) as the publisher; the SLSA provenance names repository
+  `angel291592/dsh-myintent`, workflow `.github/workflows/release.yml`, ref
+  `refs/tags/dsh-myintent@3.4.0`, commit `cca6c21f8cff530b96ce33df14c7641bc783d996`, and invocation
+  `https://github.com/angel291592/dsh-myintent/actions/runs/52792089156/attempts/1`. The tag content
+  digest is `199f9025bb6c40319b4500c931dbd983113ae4bba8067e0423585bdf39271a97`; the provenance
+  subject SHA-512 digest
+  `fad299d11e9cd570c1464a220c35ec2ad1b3ef16e6d3cc6a021f794e36e412d38a9dc2a414e22abb4ced766862c92d5d3008d6b52ba0c8d986de25e3abfe3464`
+  matches the downloaded tarball.
+- **Candidate tests and isolated official-CLI installation.** The packaged candidate is commit
+  `913ffef8eae00f5f5cc2d89651f8bf588e9f0278`; the final tagged commit adds documentation and
+  release records only, and rebuilding its tarball reproduced the same 18-file, 93,682-byte digest.
+  Twelve syntax checks, all eight Node suites (**156/156**), the offline documentation and
+  front-matter checks, `git diff --check`, and a separately written acceptance suite frozen before
+  the final fixes (**32/32** across five files) passed. A packaged DeepSeek Harness `0.4.0-rc.2`
+  host with a local scripted model endpoint loaded the pilot, injected its guidance, delivered the
+  reminder in an outgoing model request, allowed the tool call to complete unblocked, and kept
+  classic mode unchanged. The official DSH `0.4.0-rc.2` CLI installed both the candidate tarball
+  and the public npm package into fresh process-local profiles: the manifest reported version
+  `3.4.0`, engine range `^0.3.0-rc.5 || ^0.4.0-rc.1`, and 18 files; `client.js` SHA-256 was
+  `87694d31f0eda25dc3d439e2633f61218f6b64c890b908b7278b7c0cf0b77f06`, `src/observation.js`
+  SHA-256 was `e0d803514cd605a4dfe80e3a53d8b93664f57a3aa5b040a5c39c4c1c8e2bb033`,
+  `src/intervention.js` SHA-256 was
+  `234450a4d6beeaf4793083b2d43d73db17ca75e7e444123b52970adf114308f9`, and `--dump-config`
+  included the `dsh-myintent` layer. Removing the plugin cleared the dependency and layer. Full
+  details are in the [3.4.0 release notes](releases/dsh-myintent@3.4.0.md).
 
 **Published 3.3.0 — 2026-12-27.** npm `latest` is `dsh-myintent@3.3.0`, and the public, non-draft,
 non-prerelease, latest GitHub Release is
