@@ -6,6 +6,8 @@
  */
 
 import { projectionDefinition } from './src/projection.js'
+import { pilotDefinition } from './src/observation.js'
+import { registerInterventions } from './src/intervention.js'
 import { registerActions } from './src/commands.js'
 import { registerAlignment } from './src/tool.js'
 import { registerDraftReminder } from './src/reminder.js'
@@ -31,10 +33,26 @@ export async function apply(ctx, config) {
     if (projections === undefined || commands === undefined || tools === undefined) {
       throw new Error('dsh-myintent requires sessionProjections, commands, and tools services')
     }
-    const projectionHandle = await projections.register(projectionDefinition)
-    registerActions(ctx, projectionHandle)
-    registerAlignment(ctx, projectionHandle)
-    registerDraftReminder(ctx, projectionHandle)
+    let pilot = readLive(config, 'evidencePilot') === true
+    let projectionHandle = await projections.register(pilot ? pilotDefinition : projectionDefinition)
+    if (pilot) {
+      const disposeInterventions = registerInterventions(ctx, projectionHandle)
+      if (typeof disposeInterventions !== 'function') {
+        try {
+          if (typeof projectionHandle?.dispose === 'function') await projectionHandle.dispose()
+        } catch {
+          // Fall through to a clean error below; never claim the pilot is active.
+        }
+        projectionHandle = await projections.register(projectionDefinition)
+        pilot = false
+      }
+    }
+    const coreHandle = pilot
+      ? { stateOf: session => projectionHandle.stateOf(session).core }
+      : projectionHandle
+    registerActions(ctx, coreHandle)
+    registerAlignment(ctx, coreHandle, pilot ? { pilot: true, snapshotHandle: projectionHandle } : undefined)
+    if (!pilot) registerDraftReminder(ctx, projectionHandle)
     try {
       const stopAutoUpdate = startAutoUpdate({
         ctx,

@@ -211,7 +211,7 @@ function createClientRuntime(options = {}) {
 test('manifest, patch, exports, files and icon form a local DSH bundle', () => {
   const pkg = JSON.parse(read('package.json'))
   assert.equal(pkg.name, 'dsh-myintent')
-  assert.equal(pkg.version, '3.3.0')
+  assert.equal(pkg.version, '3.4.0')
   assert.equal(Object.hasOwn(pkg, 'private'), false)
   assert.equal(pkg.type, 'module')
   assert.equal(pkg.license, 'MIT')
@@ -278,10 +278,10 @@ test('locale resources are bilingual, user-facing only, and icon/detail conventi
   assert.equal(npmReadme.includes('**An AI check isn’t your acceptance: the plugin doesn’t run your tests, and important facts still need verification at the source.**'), true)
   assert.equal(npmReadme.includes('npx skills add'), false)
   assert.equal(npmReadme.includes('# dsh-myintent'), true)
-  assert.equal(npmReadme.includes('dsh plugin --profile <profile> add dsh-myintent@3.3.0'), true)
+  assert.equal(npmReadme.includes('dsh plugin --profile <profile> add dsh-myintent@3.4.0'), true)
   assert.equal(npmReadme.includes('dsh plugin --profile <profile> remove dsh-intent-router'), true)
   assert.equal(npmReadme.includes('dsh plugin --profile <配置名> remove dsh-intent-router'), true)
-  assert.equal(npmReadme.includes('dsh plugin --profile <配置名> add dsh-myintent@3.3.0'), true)
+  assert.equal(npmReadme.includes('dsh plugin --profile <配置名> add dsh-myintent@3.4.0'), true)
   assert.equal(npmReadme.includes('empty.waitingBody'), false)
   assert.equal(npmReadme.includes('AI开始处理后，会把对任务的理解写在这里并持续更新'), true)
   assert.equal(npmReadme.includes('Once the AI starts working on the task, its understanding will appear here and keep updating.'), true)
@@ -1005,7 +1005,7 @@ function createSettingsHarness(options = {}) {
     status: 'ready',
     writable: true,
     revision: 3,
-    value: { autoUpdate: true },
+    value: { autoUpdate: true, evidencePilot: false },
   }
   const listeners = new Set()
   const calls = { subscribe: 0, unsubscribe: 0, mutate: [] }
@@ -1032,7 +1032,7 @@ function createSettingsHarness(options = {}) {
         snapshot = {
           ...snapshot,
           revision: revision + 1,
-          value: { ...snapshot.value, autoUpdate: operations[0]?.value },
+          value: { ...snapshot.value, [operations[0]?.path?.[0] ?? 'autoUpdate']: operations[0]?.value },
         }
         for (const listener of [...listeners]) listener()
         return true
@@ -1157,8 +1157,14 @@ function createSettingsHarness(options = {}) {
     input() {
       return findAll(rootTree, node => node.type === 'input')[0] ?? null
     },
+    inputs() {
+      return findAll(rootTree, node => node.type === 'input')
+    },
     status() {
       return findByClass(rootTree, 'ir-settings-status')
+    },
+    pilotStatus() {
+      return findAll(rootTree, node => hasClass(node, 'ir-settings-status')).at(-1) ?? null
     },
     notify(next) {
       snapshot = next
@@ -1166,6 +1172,10 @@ function createSettingsHarness(options = {}) {
     },
     toggle(checked) {
       const input = findAll(rootTree, node => node.type === 'input')[0]
+      input?.props?.onChange?.({ target: { checked } })
+    },
+    togglePilot(checked) {
+      const input = findAll(rootTree, node => node.type === 'input')[1]
       input?.props?.onChange?.({ target: { checked } })
     },
     unmount() {
@@ -2629,6 +2639,15 @@ test('English settings and welcome copy stay complete and free of internal detai
       'autoUpdate.saving',
       'autoUpdate.saved',
       'autoUpdate.failed',
+      'pilotSettings.title',
+      'pilotSettings.toggle',
+      'pilotSettings.help',
+      'pilotSettings.loading',
+      'pilotSettings.unavailable',
+      'pilotSettings.saving',
+      'pilotSettings.saved',
+      'pilotSettings.savedOff',
+      'pilotSettings.failed',
     ]
     for (const key of required) {
       assert.equal(typeof dictionaries.zh[key], 'string', `zh ${key}`)
@@ -2649,5 +2668,150 @@ test('English settings and welcome copy stay complete and free of internal detai
     }
   } finally {
     fixture.runtime.dispose()
+  }
+})
+
+test('advice drives the shared dock and panel states in both languages without claiming a stop', () => {
+  for (const locale of ['zh', 'en']) {
+    const fixture = createRenderFixture({ locale })
+    const dict = fixture.dictionaries[locale]
+    try {
+      const attemptView = makeView({
+        hasRequest: true,
+        checksBlocked: true,
+        advice: { v: 1, needsReview: false, priorClaims: [], attemptIssue: 'error', unavailable: false },
+      })
+      const dock = renderDock(fixture, { view: attemptView, running: true })
+      const dockText = nodeText(findByClass(dock, 'ir-dock-text'))
+      assert.equal(dockText, dict['advice.attempt'])
+      assert.equal(nodeText(findByClass(dock, 'ir-dock-open')), dict['route.details'])
+      assert.equal(findByClass(dock, 'ir-dock-note'), null)
+      assert.doesNotMatch(dockText, /已停止|has stopped|stopped/iu)
+      const panel = renderPanel(fixture, { view: attemptView })
+      const advice = findByClass(panel, 'ir-advice')
+      assert.ok(advice)
+      assert.equal(advice.tag, 'details')
+      assert.equal(byTag(advice, 'summary').length, 1)
+      assert.ok(nodeText(byTag(advice, 'summary')[0]).includes(dict['advice.attempt']))
+      assert.doesNotMatch(nodeText(advice), /已停止|has stopped|stopped/iu)
+
+      const unknownView = makeView({
+        hasRequest: true,
+        checksBlocked: true,
+        advice: { v: 1, needsReview: false, priorClaims: [], attemptIssue: 'unknown', unavailable: false },
+      })
+      assert.equal(nodeText(findByClass(renderDock(fixture, { view: unknownView }), 'ir-dock-text')), dict['advice.unknown'])
+
+      const unavailableView = makeView({
+        hasRequest: true,
+        checksBlocked: true,
+        advice: { v: 1, needsReview: false, priorClaims: [], attemptIssue: 'unknown', unavailable: true },
+      })
+      const unavailableDock = renderDock(fixture, { view: unavailableView })
+      assert.equal(nodeText(findByClass(unavailableDock, 'ir-dock-text')), dict['advice.unavailable'])
+      const unavailableText = nodeText(renderPanel(fixture, { view: unavailableView }))
+      assert.ok(unavailableText.includes(dict['advice.unavailable']))
+      assert.ok(unavailableText.includes(dict['advice.unavailableBody']))
+
+      const idleAdvice = renderDock(fixture, {
+        view: makeView({ hasRequest: false, advice: { v: 1, attemptIssue: 'error', priorClaims: [] } }),
+      })
+      assert.equal(nodeText(findByClass(idleAdvice, 'ir-dock-text')), dict['advice.attempt'])
+      assert.equal(findByClass(idleAdvice, 'ir-dock-open').props.disabled, false)
+
+      const criterion = {
+        id: 'criterion-1', kind: 'criterion', text: '样例核对通过', source: 'confirmed', locked: true, rev: 1,
+      }
+      const reviewView = makeView({
+        hasRequest: true,
+        items: [goalItem('confirmed'), criterion],
+        checks: [{ criterionId: 'criterion-1', revision: 2, result: 'unverified' }],
+        checksBlocked: false,
+        advice: {
+          v: 1,
+          needsReview: true,
+          priorClaims: [{ criterionId: 'criterion-1', result: 'met', evidence: '旧核对结论' }],
+          attemptIssue: 'none',
+          unavailable: false,
+        },
+      })
+      const reviewDock = renderDock(fixture, { view: reviewView })
+      assert.equal(nodeText(findByClass(reviewDock, 'ir-dock-text')), dict['advice.change'])
+      const reviewPanel = renderPanel(fixture, { view: reviewView })
+      const reviewAdvice = nodeText(findByClass(reviewPanel, 'ir-advice'))
+      assert.ok(reviewAdvice.includes(dict['advice.change']))
+      assert.ok(reviewAdvice.includes(dict['advice.prior']))
+      assert.ok(reviewAdvice.includes('旧核对结论'))
+      assert.doesNotMatch(reviewAdvice, /已停止|has stopped|stopped/iu)
+
+      const highPriority = {
+        ...makeDirectionView(),
+        advice: { v: 1, needsReview: false, priorClaims: [], attemptIssue: 'error', unavailable: false },
+      }
+      const highDock = renderDock(fixture, { view: highPriority })
+      assert.match(nodeText(findByClass(highDock, 'ir-dock-text')), /可能丢掉签字页/u)
+      assert.notEqual(nodeText(findByClass(highDock, 'ir-dock-text')), dict['advice.attempt'])
+      const highPanel = renderPanel(fixture, { view: highPriority })
+      assert.ok(findByClass(highPanel, 'ir-advice'), 'advice remains visible below an earlier high-priority reminder')
+    } finally {
+      fixture.runtime.dispose()
+    }
+  }
+})
+
+test('advice dock opens the panel and focuses advice only after an explicit click', () => {
+  const fixture = createRenderFixture({ persistent: true })
+  try {
+    const injected = fixture.runtime.dockInjected('session-1')
+    const view = makeView({
+      hasRequest: true,
+      checksBlocked: true,
+      advice: { v: 1, needsReview: false, priorClaims: [], attemptIssue: 'error', unavailable: false },
+    })
+    let opened = 0
+    const dock = renderDock(fixture, { view, openManual: () => { opened += 1 } })
+    assert.equal(injected.directionUi.adviceFocus, undefined)
+    findByClass(dock, 'ir-dock-open').props.onClick()
+    assert.equal(opened, 1)
+    assert.equal(injected.directionUi.adviceFocus, true)
+    assert.equal(injected.directionUi.focus, undefined)
+  } finally {
+    fixture.runtime.dispose()
+  }
+})
+
+test('settings card saves the evidence pilot toggle separately and asks for a reload only after save', async () => {
+  const harness = createSettingsHarness()
+  try {
+    const inputs = harness.inputs()
+    assert.equal(inputs.length, 2)
+    const pilotInput = inputs[1]
+    assert.equal(pilotInput.props.checked, false)
+    assert.equal(pilotInput.props.disabled, false)
+    assert.equal(harness.t('pilotSettings.title'), '试用纠偏提醒')
+    assert.match(harness.t('pilotSettings.help'), /提醒可能遗漏/u)
+    harness.togglePilot(true)
+    await new Promise(resolve => setImmediate(resolve))
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(harness.calls.mutate.length, 1)
+    assert.equal(harness.calls.mutate[0].operations[0].path[0], 'evidencePilot')
+    assert.equal(harness.calls.mutate[0].operations[0].value, true)
+    assert.equal(harness.inputs()[1].props.checked, true)
+    assert.equal(nodeText(harness.pilotStatus()), harness.t('pilotSettings.saved'))
+    assert.equal(hasClass(harness.pilotStatus(), 'is-success'), true)
+    harness.togglePilot(false)
+    await new Promise(resolve => setImmediate(resolve))
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(harness.calls.mutate.at(-1).operations[0].path[0], 'evidencePilot')
+    assert.equal(harness.calls.mutate.at(-1).operations[0].value, false)
+    assert.equal(harness.inputs()[1].props.checked, false)
+    assert.equal(nodeText(harness.pilotStatus()), harness.t('pilotSettings.savedOff'))
+    assert.equal(harness.calls.mutate[0].operations[0].path[0], 'evidencePilot')
+    assert.deepEqual(
+      harness.calls.mutate.map(call => call.operations[0].path[0]),
+      ['evidencePilot', 'evidencePilot'],
+    )
+  } finally {
+    harness.runtime.dispose()
   }
 })

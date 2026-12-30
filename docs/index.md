@@ -59,9 +59,13 @@ These are illustrative examples, not real user testimonials or measured experime
 
 ## Install
 
-**MyIntent — Steer AI as it works (3.3.0).** Review the key choices AI records, ask about possible losses, and check what still needs verification. A report may be incomplete; feedback does not block or undo actions. Older versions may miss later records. After using direction highlights or feedback, do not downgrade and continue the same conversation.
+**MyIntent — Steer AI as it works (3.4.0).** Review the key choices AI records, ask about possible losses, and check what still needs verification. A report may be incomplete; feedback does not block or undo actions. Older versions may miss later records. After using direction highlights or feedback, do not downgrade and continue the same conversation.
 
-**MyIntent · AI 方向盘（3.3.0）。** 查看 AI 记录的关键选择，追问可能的损失，核对还有什么没验证。记录可能不全，反馈不会拦截或撤销操作。旧版可能看不到后续记录；使用过方向提醒或反馈后，请不要降级后继续同一对话。
+**MyIntent · AI 方向盘（3.4.0）。** 查看 AI 记录的关键选择，追问可能的损失，核对还有什么没验证。记录可能不全，反馈不会拦截或撤销操作。旧版可能看不到后续记录；使用过方向提醒或反馈后，请不要降级后继续同一对话。
+
+**3.4.0** adds an optional correction mode, off by default, in the plugin’s settings under **Try correction alerts** with the switch **Try change and failure alerts**. When enabled and the plugin is reloaded, it reduces automatic draft prompts and may add a short reminder to re-check related work after a possible requirement change or an uncertain tool failure. It does not block or undo actions, run tests, or change saved requirements; reminders are guidance only and may miss issues. Its correction benefit has not been measured in a controlled trial. Classic mode remains the default, and turning the switch off restores classic behavior while alerts already delivered stay in the conversation. Intent records, permissions, automatic updates, and session formats are unchanged.
+
+**3.4.0** 在插件设置中新增可选的纠偏模式，默认关闭，设置卡片是「试用纠偏提醒」，开关是「试用改口与失败提醒」。开启并重新加载插件后，它会减少自动起草提示，并在要求可能变化或工具结果不确定时，简短提醒重新检查相关工作。它不会拦截或撤销操作、不替你跑测试，也不会自行改写已保存的要求；提醒只是提示，可能漏掉问题。纠偏效果尚未经过对照试验验证。经典模式仍是默认方式；关闭开关即恢复原来的模式，已经送出的提醒仍留在会话中。意图记录、权限、自动更新与会话格式均未改变。
 
 **3.3.0** adds an **Automatic updates** switch, on by default, in the plugin’s settings. While the plugin is enabled, it checks for a compatible stable `latest` release about 30 seconds after DSH starts and then every 6 hours, and asks DSH’s plugin manager to install it in the background; some updates take effect immediately and others after a restart. Prereleases, deprecated versions, incompatible versions, and non-bundle targets are skipped. Failed checks retry with backoff from 1 to 30 minutes. Turning the switch off takes effect at the next scheduled check: no new check or install starts, and one already running is allowed to finish. Manual updates remain available. The first-use card now says “We’d appreciate your support” and asks for a GitHub star in a more sincere tone, with “Maybe later” as its dismiss action. Intent records, permissions, and session formats are unchanged.
 
@@ -97,18 +101,18 @@ goal and you have not yet added your own history; empty history is not shown.
 
 **2.0.0** 在 AI 动笔前给出清楚的等待说明：AI 正在回答首条请求、尚未写下意图时，面板显示「不用先填，AI 会写出对你的理解」，并说明 AI 将在行动开始的数分钟内输出对意图的理解并持续更新。一轮结束仍无目标时（问候、纯解释，或反过来等你澄清），承诺立即消失，改为「这一轮还没有写下意图」。输入区文字条只在运行中显示简短等待句，随后显示中性的回合后说明。面板重做为以「当前理解」为唯一大焦点的版式：标题栏保留紧凑摘要，提问模式更安静，回执用文字、圆点和状态色边共同表示状态，并尊重减少动态效果的系统设置；颜色只来自宿主主题。引导价值说明只在已有 AI 目标且你还没有补充自己的历史时出现；空历史不再显示。
 
-Install `dsh-myintent@3.3.0` in a recoverable profile. Coming from `dsh-myintent` 3.2.0 or 3.1.0, install the
+Install `dsh-myintent@3.4.0` in a recoverable profile. Coming from `dsh-myintent` 3.3.0, 3.2.0, or 3.1.0, install the
 new version in the same profile; saved records and their format are unchanged. Coming from
 `dsh-myintent` 3.0.0 or earlier? If `dsh-intent-router` is present, run
 `dsh plugin --profile <profile> remove dsh-intent-router`, then
-`dsh plugin --profile <profile> add dsh-myintent@3.3.0`. Saved records remain readable; the first
+`dsh plugin --profile <profile> add dsh-myintent@3.4.0`. Saved records remain readable; the first
 direction record switches later records to a newer format. Test an older version only in a new
 conversation or one with old-format records only; do not downgrade a conversation after using direction features.
 
-请在可恢复的配置中安装 `dsh-myintent@3.3.0`。从 `dsh-myintent` 3.2.0 或 3.1.0 升级时，在同一配置里安装新版即可，
+请在可恢复的配置中安装 `dsh-myintent@3.4.0`。从 `dsh-myintent` 3.3.0、3.2.0 或 3.1.0 升级时，在同一配置里安装新版即可，
 已保存的记录及其格式不变。从 `dsh-myintent` 3.0.0 或更早版本升级时，若装有 `dsh-intent-router`，
 先用 `dsh plugin --profile <配置名> remove dsh-intent-router` 移除旧包，再运行
-`dsh plugin --profile <配置名> add dsh-myintent@3.3.0`。已保存的记录仍可读取；首次写入方向记录后，
+`dsh plugin --profile <配置名> add dsh-myintent@3.4.0`。已保存的记录仍可读取；首次写入方向记录后，
 后续记录使用新格式。要试用旧版，请用新对话或确认只有旧格式记录的对话；使用过方向功能后，不要降级续写同一对话。
 
 [npm](https://www.npmjs.com/package/dsh-myintent) · [GitHub Releases](https://github.com/angel291592/dsh-myintent/releases) · [Verification by version / 各版本实测](dsh-plugin.md)

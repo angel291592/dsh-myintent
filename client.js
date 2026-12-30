@@ -117,6 +117,26 @@ window.__ModuleLoader__.load({
       'route.changes': '已记录 {count} 次变化',
       'route.collapse': '收起这条提醒',
       'route.savedOnly': '已记入要求，AI 还未收到',
+      'advice.change': '可能有新要求，之前的核对仅供参考',
+      'advice.attempt': '本轮有操作报错，请核实影响',
+      'advice.unknown': '本轮操作结果不明，请核实影响',
+      'advice.unavailable': '暂时无法核实',
+      'advice.noRecord': '暂无记录，可按需补充',
+      'advice.met': 'AI 自述符合，未独立验证',
+      'advice.missed': 'AI 自述不符，未独立验证',
+      'advice.unverified': '尚未验证',
+      'advice.prior': '此前的核对仅供参考',
+      'advice.unavailableBody': '暂时无法核实这段执行情况，请重新核对后再判断。',
+      'advice.review': '这些核对是 AI 先前的说明，不是独立验证。',
+      'pilotSettings.title': '试用纠偏提醒',
+      'pilotSettings.toggle': '试用改口与失败提醒',
+      'pilotSettings.help': '减少自动记录，提醒可能遗漏；关闭可恢复原模式，已送出的提醒仍在会话中',
+      'pilotSettings.loading': '正在读取试用设置…',
+      'pilotSettings.unavailable': '暂时无法读取试用设置。',
+      'pilotSettings.saving': '正在保存…',
+      'pilotSettings.saved': '已保存；重新加载插件后启用。',
+      'pilotSettings.savedOff': '已保存；重新加载插件后关闭。',
+      'pilotSettings.failed': '保存失败，请稍后重试。',
       subtitle: '看清 AI 理解的目标和边界，随时纠正并核对结果',
       'welcome.title': '希望得到您的支持',
       'welcome.body': '您的支持能让创作者持续优化这个插件。欢迎到 GitHub 点个星，只需一小会儿。',
@@ -391,6 +411,26 @@ window.__ModuleLoader__.load({
       'route.changes': '{count} recorded changes',
       'route.collapse': 'Collapse this reminder',
       'route.savedOnly': 'Saved as a requirement. Not delivered yet.',
+      'advice.change': 'New instructions may affect earlier checks',
+      'advice.attempt': 'An operation reported an error. Check its impact.',
+      'advice.unknown': 'An operation result is unclear. Check its impact.',
+      'advice.unavailable': 'Verification unavailable',
+      'advice.noRecord': 'No record yet. Add one if useful.',
+      'advice.met': 'AI reports a match, not independently verified',
+      'advice.missed': 'AI reports a mismatch, not independently verified',
+      'advice.unverified': 'Not yet verified',
+      'advice.prior': 'Earlier checks for reference only',
+      'advice.unavailableBody': 'This execution detail cannot be checked right now. Check again before relying on it.',
+      'advice.review': 'These checks are the AI’s earlier reports, not independent verification.',
+      'pilotSettings.title': 'Try correction alerts',
+      'pilotSettings.toggle': 'Try change and failure alerts',
+      'pilotSettings.help': 'Fewer automatic records. Alerts may miss issues. Turning this off restores classic mode; past alerts remain.',
+      'pilotSettings.loading': 'Reading trial settings…',
+      'pilotSettings.unavailable': 'Trial settings are not available right now.',
+      'pilotSettings.saving': 'Saving…',
+      'pilotSettings.saved': 'Saved; reload the plugin to enable.',
+      'pilotSettings.savedOff': 'Saved; reload the plugin to turn it off.',
+      'pilotSettings.failed': 'Could not save. Please try again.',
       subtitle: 'See the goal and boundaries the AI understands, correct them, and check the result.',
       'welcome.title': 'We’d appreciate your support',
       'welcome.body': 'Your support helps the creator keep improving this plugin. Please consider starring it on GitHub—it only takes a moment.',
@@ -1126,6 +1166,17 @@ window.__ModuleLoader__.load({
       return view.checks.filter(c => topic.affected.includes(c.criterionId) && c.revision === view.contentRev && c.evidence?.trim())
     }
 
+    function advicePrimaryKey(view) {
+      const advice = view?.advice
+      if (!advice || advice.v !== 1) return null
+      if (advice.unavailable === true) return 'advice.unavailable'
+      if (advice.attemptIssue === 'error') return 'advice.attempt'
+      if (advice.attemptIssue === 'unknown') return 'advice.unknown'
+      if (advice.needsReview === true) return 'advice.change'
+      if (Array.isArray(advice.priorClaims) && advice.priorClaims.length > 0) return 'advice.prior'
+      return null
+    }
+
     function topicStage(topic, view) {
       if (topic.kind === 'gap') {
         const checks = relatedChecks(topic, view)
@@ -1146,7 +1197,14 @@ window.__ModuleLoader__.load({
     // Shared ordering prevents a dock reminder from opening on a different decision.
     function pickFocus(view, inbox, ui) {
       const d = view?.direction
-      if (!d?.topics.length) return { topics: [] }
+      const adviceKey = advicePrimaryKey(view)
+      if (!d?.topics.length) {
+        return {
+          topics: [],
+          adviceKey,
+          adviceFocus: adviceKey !== null && !(Array.isArray(view?.proposals) && view.proposals.length > 0),
+        }
+      }
       const status = feedbackStatus(d.feedback, inbox)
       const score = topic => {
         if (topic.risk === 'irreversible' && topic.stage === 'planned') return 0
@@ -1160,7 +1218,12 @@ window.__ModuleLoader__.load({
       // Folding a risk reduces its footprint, never its priority relative to lower-stakes work.
       const candidate = topics.find(topic => score(topic) <= 1 || !seen(topic))
       const first = candidate && view.proposals.length && score(candidate) > 2 ? null : candidate
-      return { topics, first, status, foldedRisk: first && seen(first) ? first : null }
+      const adviceFocus = adviceKey !== null && !(first && score(first) <= 2)
+        && !(Array.isArray(view.proposals) && view.proposals.length > 0)
+      return {
+        topics, first, status, adviceKey, adviceFocus,
+        foldedRisk: first && seen(first) ? first : null,
+      }
     }
 
     function routeAction(t, topic) {
@@ -1319,9 +1382,10 @@ window.__ModuleLoader__.load({
       const route = useMemo(() => directionUi ?? { drafts: new Map(), seen: new Map() }, [directionUi, sessionId])
       const [, refreshRoute] = useState(0)
       const directionRef = useRef(null)
+      const adviceRef = useRef(null)
       const inputRef = useRef(null)
       const d = view?.direction
-      const { topics, first, status, foldedRisk } = pickFocus(view, inbox, route)
+      const { topics, first, status, foldedRisk, adviceKey, adviceFocus } = pickFocus(view, inbox, route)
       const feedback = d?.feedback
       const selected = topics.find(topic => topic.key === route.selected)
       const draft = route.drafts.get(route.selected)
@@ -1366,6 +1430,13 @@ window.__ModuleLoader__.load({
         if (route.focus && directionRef.current) {
           route.focus = false
           directionRef.current.focus()
+        }
+      })
+      useEffect(() => {
+        if (route.adviceFocus && adviceRef.current) {
+          route.adviceFocus = false
+          adviceRef.current.open = true
+          if (typeof adviceRef.current.focus === 'function') adviceRef.current.focus()
         }
       })
       useEffect(() => {
@@ -2224,6 +2295,35 @@ window.__ModuleLoader__.load({
         )
       }
 
+      const renderAdvice = () => {
+        const advice = view?.advice
+        if (!advice || advice.v !== 1) return null
+        const prior = Array.isArray(advice.priorClaims) ? advice.priorClaims : []
+        const lines = []
+        if (advice.needsReview === true) lines.push(t('advice.change'))
+        if (advice.attemptIssue === 'error') lines.push(t('advice.attempt'))
+        else if (advice.attemptIssue === 'unknown') lines.push(t('advice.unknown'))
+        if (advice.unavailable === true) lines.push(t('advice.unavailable'))
+        if (lines.length === 0 && prior.length === 0) return null
+        const body = []
+        if (advice.needsReview === true) body.push(h('p', { key: 'review' }, t('advice.review')))
+        if (advice.unavailable === true) body.push(h('p', { key: 'unavailable' }, t('advice.unavailableBody')))
+        if (prior.length > 0) {
+          body.push(h('div', { key: 'prior' },
+            h('strong', null, t('advice.prior')),
+            prior.map((claim, index) => {
+              const result = claim?.result === 'missed' ? 'missed' : claim?.result === 'met' ? 'met' : 'unverified'
+              return h('div', { key: `claim-${index}` },
+                t(`advice.${result}`), claim?.evidence ? ` · ${claim.evidence}` : null)
+            }),
+          ))
+        }
+        return h('details', { key: 'advice', ref: adviceRef, tabIndex: -1, className: 'ir-route-rows ir-advice' },
+          h('summary', null, lines.join(' · ')),
+          ...body,
+        )
+      }
+
       const modeDisabled = sessionId === undefined || sessionId === null || view === undefined || view === null || busy || Boolean(view?.incompatible)
       const modeValue = view?.mode ?? 'balance'
       const rootChildren = [
@@ -2338,6 +2438,8 @@ window.__ModuleLoader__.load({
             rootChildren.push(h('div', { key: 'receipt', className: 'ir-section-block' }, renderReceipt()))
           }
           if (guided && !topic && !foldedRisk) rootChildren.push(renderDirection())
+          const adviceBlock = renderAdvice()
+          if (adviceBlock !== null) rootChildren.push(adviceBlock)
           const requirementStart = rootChildren.length
           if (view.requestRef !== undefined) rootChildren.push(h('div', { key: 'request', className: 'ir-request' }, renderRequest()))
           if (!guided && goal !== undefined && criteria.length > 0) rootChildren.push(renderOverview())
@@ -2368,6 +2470,7 @@ window.__ModuleLoader__.load({
                   mark('intent'),
                   h('span', { className: 'ir-empty-title' }, t('empty.noGoal')),
                   h('span', { className: 'ir-empty-guide' }, t('empty.draftGuide')),
+                  view.advice ? h('span', { className: 'ir-empty-guide' }, t('advice.noRecord')) : null,
                   h('div', { className: 'ir-example' },
                     h('strong', null, t('review.exampleLabel')), h('span', null, t('review.example')),
                   ),
@@ -2463,7 +2566,9 @@ window.__ModuleLoader__.load({
             boundaries.length === 0 ? t('fixedNoBoundaries') : boundaries.map(item => shortText(item.text, 100)).join(' · ')),
         ),
       )
-      const routeAnnouncement = topic ? `${t(`route.${topicStage(topic, view)}`)} · ${consequence(topic, view)}` : ''
+      const routeAnnouncement = topic
+        ? `${t(`route.${topicStage(topic, view)}`)} · ${consequence(topic, view)}`
+        : (adviceFocus && adviceKey ? t(adviceKey) : '')
       return h('div', { className: `ir-root ${inline ? 'ir-inline' : 'ir-pane'}${guided ? ' ir-guided' : ''}`, 'aria-busy': busy },
         rootChildren[0],
         h('div', { key: 'sticky-head', className: 'ir-sticky-head' }, rootChildren[1], guided ? null : rootChildren[2], guided ? null : fixedSummary),
@@ -2578,8 +2683,9 @@ window.__ModuleLoader__.load({
                 ? t('dock.noGoal')
                 : (boundary === undefined ? goal.text : `${goal.text} · ${boundary.text}`)
       const pending = !noSession && viewReady && Array.isArray(view.proposals) && view.proposals.length > 0
-      const { first, topics, status } = pickFocus(view, inbox, directionUi)
-      const reminder = !noSession && first
+      const { first, topics, status, adviceKey, adviceFocus } = pickFocus(view, inbox, directionUi)
+      const adviceReminder = !noSession && adviceFocus && adviceKey !== null
+      const reminder = !noSession && first && !adviceReminder
       const feedback = reminder && view.direction.feedback?.key === first.key ? status : null
       const openFocus = () => {
         if (directionUi) {
@@ -2592,17 +2698,23 @@ window.__ModuleLoader__.load({
         }
         openManual()
       }
+      const openAdvice = () => {
+        if (directionUi) directionUi.adviceFocus = true
+        openManual()
+      }
       const earlier = reminder && first.openImpact && first.openImpact.at !== first.at
       const important = reminder && (earlier ? first.openImpact.summary : consequence(first, view))
       const actionLabel = reminder && (feedback || first.subject.length > 32 ? t('route.details') : routeAction(t, first))
-      const note = waiting
-        ? h('div', { key: 'dock-note', className: 'ir-dock-note', role: 'status' }, mark('clock'), h('span', null, t('empty.waitingBody')))
-        : afterTurn
-          ? h('div', { key: 'dock-note', className: 'ir-dock-note ir-dock-note-quiet', role: 'status' }, mark('intent'), h('span', null, t('empty.unrecordedBody')))
-          : null
+      const note = adviceReminder
+        ? null
+        : waiting
+          ? h('div', { key: 'dock-note', className: 'ir-dock-note', role: 'status' }, mark('clock'), h('span', null, t('empty.waitingBody')))
+          : afterTurn
+            ? h('div', { key: 'dock-note', className: 'ir-dock-note ir-dock-note-quiet', role: 'status' }, mark('intent'), h('span', null, t('empty.unrecordedBody')))
+            : null
       return h('div', { className: `ir-root ir-dock-root${waiting ? ' ir-dock-waiting' : ''}` },
         h('style', null, CSS),
-        h('div', { className: reminder ? 'ir-dock ir-route-dock' : 'ir-dock' },
+        h('div', { className: reminder || adviceReminder ? 'ir-dock ir-route-dock' : 'ir-dock' },
           reminder ? h('div', { className: 'ir-dock-main', role: 'status' },
             h('span', { className: 'ir-route-label' }, mark(first.risk === 'irreversible' ? 'risk' : 'route'),
               first.at <= view.inheritedThrough ? t('route.inherited') : null,
@@ -2610,6 +2722,10 @@ window.__ModuleLoader__.load({
             h('span', { className: 'ir-dock-text' }, important.length > 132
               ? t(first.risk === 'irreversible' ? 'route.longRisk' : 'route.details') : important),
             pending || topics.length > 1 ? h('span', { className: 'ir-dock-pending' }, t('route.other', { count: topics.length - 1 + view.proposals.length })) : null,
+          ) : adviceReminder ? h('div', { className: 'ir-dock-main', role: 'status' },
+            h('span', { className: 'ir-dock-prefix' }, mark('clock'), t('dock.prefix')),
+            h('span', { className: 'ir-dock-text' }, t(adviceKey)),
+            pending ? h('span', { className: 'ir-dock-pending' }, mark('branch'), t('dock.divergence')) : null,
           ) : h('div', { className: 'ir-dock-main' },
             h('span', { className: 'ir-dock-prefix' }, mark('intent'), t('dock.prefix')),
             noSession || goal === undefined ? null : h('span', { className: `ir-source ir-source-${goal.source} ir-dock-source` }, t(`source.${goal.source}`)),
@@ -2621,10 +2737,10 @@ window.__ModuleLoader__.load({
               type: 'button',
               className: 'ir-btn-accent ir-dock-open',
               disabled: noSession,
-              onClick: reminder ? openFocus : openManual,
+              onClick: reminder ? openFocus : adviceReminder ? openAdvice : openManual,
             },
-              reminder ? actionLabel : h('span', { className: 'ir-dock-cta-wide' }, t('dock.refineWide')),
-              reminder ? null : h('span', { className: 'ir-dock-cta-short' }, t('dock.refineShort')),
+              reminder ? actionLabel : adviceReminder ? t('route.details') : h('span', { className: 'ir-dock-cta-wide' }, t('dock.refineWide')),
+              reminder || adviceReminder ? null : h('span', { className: 'ir-dock-cta-short' }, t('dock.refineShort')),
               mark('next'),
             ),
             h('select', {
@@ -2797,9 +2913,14 @@ window.__ModuleLoader__.load({
       const [snapshot, setSnapshot] = useState(readSnapshot)
       const [busy, setBusy] = useState(false)
       const [notice, setNotice] = useState(null)
+      const [pilotBusy, setPilotBusy] = useState(false)
+      const [pilotNotice, setPilotNotice] = useState(null)
       const titleId = useId()
       const toggleId = useId()
       const helpId = useId()
+      const pilotTitleId = useId()
+      const pilotToggleId = useId()
+      const pilotHelpId = useId()
 
       useEffect(() => {
         if (view !== 'page' || !form || typeof form.getSnapshot !== 'function' || typeof form.subscribe !== 'function') return undefined
@@ -2825,6 +2946,8 @@ window.__ModuleLoader__.load({
       const writable = ready && snapshot?.writable === true
       const checked = snapshot?.value?.autoUpdate !== false
       const disabled = !ready || !writable || busy || !form
+      const pilotChecked = snapshot?.value?.evidencePilot === true
+      const pilotDisabled = !ready || !writable || pilotBusy || !form
 
       const onToggle = async (event) => {
         const next = event.target.checked === true
@@ -2846,6 +2969,26 @@ window.__ModuleLoader__.load({
         }
       }
 
+      const onPilotToggle = async (event) => {
+        const next = event.target.checked === true
+        if (!form || typeof form.mutate !== 'function' || pilotDisabled) return
+        setPilotNotice(null)
+        setPilotBusy(true)
+        try {
+          const current = readSnapshot()
+          if (!current || current.status !== 'ready' || current.writable !== true || !Number.isSafeInteger(current.revision)) {
+            setPilotNotice('failed')
+            return
+          }
+          const saved = await form.mutate([{ op: 'set', path: ['evidencePilot'], value: next }], current.revision)
+          setPilotNotice(saved === true ? (next ? 'saved' : 'savedOff') : 'failed')
+        } catch {
+          setPilotNotice('failed')
+        } finally {
+          setPilotBusy(false)
+        }
+      }
+
       let statusKind = null
       let statusText = null
       if (!ready) {
@@ -2857,6 +3000,18 @@ window.__ModuleLoader__.load({
       } else if (notice !== null) {
         statusKind = notice === 'failed' ? 'error' : notice === 'saved' ? 'success' : 'info'
         statusText = t(`autoUpdate.${notice}`)
+      }
+      let pilotStatusKind = null
+      let pilotStatusText = null
+      if (!ready) {
+        pilotStatusKind = 'info'
+        pilotStatusText = snapshot?.status === 'loading' ? t('pilotSettings.loading') : t('pilotSettings.unavailable')
+      } else if (pilotBusy) {
+        pilotStatusKind = 'info'
+        pilotStatusText = t('pilotSettings.saving')
+      } else if (pilotNotice !== null) {
+        pilotStatusKind = pilotNotice === 'failed' ? 'error' : pilotNotice === 'saved' ? 'success' : 'info'
+        pilotStatusText = t(`pilotSettings.${pilotNotice}`)
       }
 
       return h('section', { className: 'ir-settings', 'aria-labelledby': titleId },
@@ -2885,6 +3040,30 @@ window.__ModuleLoader__.load({
           className: `ir-settings-status is-${statusKind}`,
           role: statusKind === 'error' ? 'alert' : 'status',
         }, statusText) : null,
+        h('h3', { id: pilotTitleId, className: 'ir-settings-title' }, t('pilotSettings.title')),
+        ready ? h('div', { className: `ir-settings-card${!writable || pilotBusy ? ' is-disabled' : ''}` },
+          h('div', { className: 'ir-settings-copy' },
+            h('label', { htmlFor: pilotToggleId, className: 'ir-settings-toggle' }, t('pilotSettings.toggle')),
+            h('p', { id: pilotHelpId, className: 'ir-settings-help' }, t('pilotSettings.help')),
+          ),
+          h('label', { className: 'ir-settings-control' },
+            h('input', {
+              id: pilotToggleId,
+              className: 'ir-settings-input',
+              type: 'checkbox',
+              role: 'switch',
+              checked: pilotChecked,
+              disabled: pilotDisabled,
+              'aria-label': t('pilotSettings.toggle'),
+              'aria-describedby': pilotHelpId,
+              onChange: event => { void onPilotToggle(event) },
+            }),
+          ),
+        ) : null,
+        pilotStatusText !== null ? h('p', {
+          className: `ir-settings-status is-${pilotStatusKind}`,
+          role: pilotStatusKind === 'error' ? 'alert' : 'status',
+        }, pilotStatusText) : null,
       )
     }
 

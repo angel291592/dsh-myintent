@@ -23,6 +23,8 @@ Records can be incomplete. The plugin does not block or undo actions or run test
 
 **Automatic updates, under your control.** In DSH versions that provide the plugin manager interfaces, the plugin checks for a newer stable `latest` release about 30 seconds after DSH starts and then every 6 hours. When one is available, it asks DSH’s plugin manager to install it in the background; some updates take effect immediately and others finish after a restart. Only stable releases tagged `latest` that are compatible bundles are eligible; prereleases, deprecated versions, and incompatible versions are skipped. A failed check or install retries with backoff from 1 to 30 minutes, and an update already in flight is not started twice. The **Automatic updates** switch appears in the plugin’s settings and is on by default. Turning it off takes effect at the next scheduled check without a restart: no new check or install starts, and one already running is allowed to finish. You can still update manually from the Plugins page. The check runs only while the plugin is enabled, and it does not change intent records or permission rules.
 
+**Optional correction alerts (off by default).** The plugin’s settings include **Try correction alerts** with the switch **Try change and failure alerts**. When enabled and the plugin is reloaded, it reduces automatic draft prompts and may add a short reminder to re-check related work after a possible requirement change or an uncertain tool failure. It does not block or undo actions, run tests, or change saved requirements on its own; reminders are guidance only and may miss issues. Its correction benefit has not been measured in a controlled trial. Classic mode remains the default; turning the switch off restores classic behavior, and alerts already delivered stay in the conversation.
+
 **Review one consequence at a time.** MyIntent highlights the choice most likely to need your attention. Compare the current approach with an alternative. Ask for a check, suggest a change, or explicitly save a new requirement. See whether feedback arrived, what AI said and what evidence is still missing.
 
 **Open without sending.** With the pane closed, look above the input for a consequence or a short summary of the goal. Opening the pane does not send anything or wake AI.
@@ -33,14 +35,14 @@ Records can be incomplete. The plugin does not block or undo actions or run test
 
 ### Installation and status
 
-Install `dsh-myintent@3.3.0` in a recoverable DeepSeek Harness profile (DSH `^0.3.0-rc.5 || ^0.4.0-rc.1`). This package is independent of the prompt-only Skill. See the [plugin guide](https://github.com/angel291592/dsh-myintent/blob/main/docs/dsh-plugin.md) for compatibility, migration, and recovery.
+Install `dsh-myintent@3.4.0` in a recoverable DeepSeek Harness profile (DSH `^0.3.0-rc.5 || ^0.4.0-rc.1`). This package is independent of the prompt-only Skill. See the [plugin guide](https://github.com/angel291592/dsh-myintent/blob/main/docs/dsh-plugin.md) for compatibility, migration, and recovery.
 
 **Coming from `dsh-intent-router` 1.x?** Remove the old package first, then install the new one in the same profile:
 
 1. Remove the old package: `dsh plugin --profile <profile> remove dsh-intent-router`
-2. Install the new package: `dsh plugin --profile <profile> add dsh-myintent@3.3.0`
+2. Install the new package: `dsh plugin --profile <profile> add dsh-myintent@3.4.0`
 
-Upgrading from `dsh-myintent` 3.2.0 or 3.1.0 keeps saved records and their format unchanged. Upgrading from 3.0.0 or earlier keeps saved records readable; no batch migration is needed. Older versions may miss later records. Do not continue that conversation after downgrading once direction features were used. With **Automatic updates** on (the default), the plugin updates itself in the background through DSH’s plugin manager when a compatible stable release is available; you can also update manually from the Plugins page.
+Upgrading from `dsh-myintent` 3.3.0, 3.2.0, or 3.1.0 keeps saved records and their format unchanged. Upgrading from 3.0.0 or earlier keeps saved records readable; no batch migration is needed. Older versions may miss later records. Do not continue that conversation after downgrading once direction features were used. With **Automatic updates** on (the default), the plugin updates itself in the background through DSH’s plugin manager when a compatible stable release is available; you can also update manually from the Plugins page.
 
 ---
 
@@ -62,6 +64,8 @@ dsh-myintent 是面向 DeepSeek Harness 的意图管理插件，让同一份意�
 
 **自动更新，由你掌握。** 在提供插件管理器接口的 DSH 版本中，插件会在 DSH 启动约 30 秒后检查一次新版本，之后每 6 小时检查一次。发现可用的新版后，会通过 DSH 的插件管理器在后台安装；有些更新立即生效，有些在重启 DSH 后完成。只有带 `latest` 标签的稳定正式版、且是兼容的插件包才会自动安装；预发布、已弃用或不兼容的版本会跳过。检查或安装失败会按 1 分钟起步、最长 30 分钟的间隔重试，已在进行的更新不会重复启动。插件设置里有「自动更新」开关，默认开启；关闭后不用重启，下一轮不再检查或安装，已经开始的操作会自然结束，仍可在「插件」页手动更新。检查只在插件启用期间运行，不会改动意图记录或权限规则。
 
+**可选的纠偏提醒（默认关闭）。** 插件设置里有「试用纠偏提醒」和开关「试用改口与失败提醒」。开启并重新加载插件后，它会减少自动起草提示，并在要求可能变化或工具结果不确定时，简短提醒你重新检查相关工作。它不会拦截或撤销操作、不替你跑测试，也不会自行改写已保存的要求；提醒只是提示，可能漏掉问题。它的纠偏效果尚未经过对照试验验证。经典模式仍是默认方式；关闭开关即恢复原来的模式，已经送出的提醒仍留在会话中。
+
 **一次先看一个后果。** MyIntent 把最值得你看的选择放在前面。展开对比当前做法和另一种选择，直接要求补验、调整做法或另存为新要求。随后查看反馈有没有送达、AI 怎么回应、还差什么依据。
 
 **打开不等于发送。** 收起右栏后，可以在输入框上方查看关键变化或目标摘要。点击打开不会保存、发消息或唤醒 AI。
@@ -72,11 +76,11 @@ dsh-myintent 是面向 DeepSeek Harness 的意图管理插件，让同一份意�
 
 ### 安装与状态
 
-请在可以恢复的 DeepSeek Harness 配置中安装 `dsh-myintent@3.3.0`（DSH `^0.3.0-rc.5 || ^0.4.0-rc.1`）。此插件独立于纯提示词 Skill。兼容范围、迁移和恢复办法见[插件说明](https://github.com/angel291592/dsh-myintent/blob/main/docs/dsh-plugin.md)。
+请在可以恢复的 DeepSeek Harness 配置中安装 `dsh-myintent@3.4.0`（DSH `^0.3.0-rc.5 || ^0.4.0-rc.1`）。此插件独立于纯提示词 Skill。兼容范围、迁移和恢复办法见[插件说明](https://github.com/angel291592/dsh-myintent/blob/main/docs/dsh-plugin.md)。
 
 **从 `dsh-intent-router` 1.x 迁移？** 请在同一配置里先移除旧包，再安装新包：
 
 1. 移除旧包：`dsh plugin --profile <配置名> remove dsh-intent-router`
-2. 安装新包：`dsh plugin --profile <配置名> add dsh-myintent@3.3.0`
+2. 安装新包：`dsh plugin --profile <配置名> add dsh-myintent@3.4.0`
 
-从 `dsh-myintent` 3.2.0 或 3.1.0 升级时，已保存的记录及其格式不变。从 3.0.0 或更早版本升级时，已保存的记录仍可读取，不需要批量迁移；旧版可能看不到后续记录，请不要在一段用过方向功能的对话上降级续写。开启「自动更新」（默认开启）后，插件会发现兼容的稳定新版并在后台通过 DSH 的插件管理器安装；也可以在「插件」页手动更新。
+从 `dsh-myintent` 3.3.0、3.2.0 或 3.1.0 升级时，已保存的记录及其格式不变。从 3.0.0 或更早版本升级时，已保存的记录仍可读取，不需要批量迁移；旧版可能看不到后续记录，请不要在一段用过方向功能的对话上降级续写。开启「自动更新」（默认开启）后，插件会发现兼容的稳定新版并在后台通过 DSH 的插件管理器安装；也可以在「插件」页手动更新。

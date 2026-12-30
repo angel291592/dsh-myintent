@@ -31,6 +31,8 @@ const TREE = [
   'src/reminder.js',
   'src/auto-update.js',
   'src/tool.js',
+  'src/observation.js',
+  'src/intervention.js',
   'docs/plans/private.md',
   'test/release.test.js',
 ]
@@ -49,7 +51,7 @@ function jsonResponse(value, status = 200) {
 
 test('package selection maps the plugin-only README and rejects private paths', () => {
   const selected = selectPackageFiles(manifest(['index.js', 'client.js', 'src', 'cordis.patch.yml', 'locale/*.json', 'icon.svg']), TREE)
-  assert.equal(selected.length, 16)
+  assert.equal(selected.length, 18)
   assert.deepEqual(selected.find(entry => entry.destination === 'README.md'), { source: 'docs/npm/README.md', destination: 'README.md' })
   assert.ok(selected.every(entry => !entry.source.startsWith('docs/plans/') && !entry.source.startsWith('test/')))
   assert.throws(
@@ -77,8 +79,8 @@ test('buildPackage packs committed raw blobs and refuses a digest mismatch', () 
     const out = path.join(temp, 'build')
     const result = buildPackage({ ref: 'HEAD', outDir: out })
     assert.equal(result.name, 'dsh-myintent')
-    assert.equal(result.version, '3.3.0')
-    assert.equal(result.files.length, 16)
+    assert.equal(result.version, '3.4.0')
+    assert.equal(result.files.length, 18)
     assert.deepEqual(result.files, [...result.files].sort())
     assert.match(result.sha256, /^[0-9a-f]{64}$/)
     assert.match(result.contentSha256, /^[0-9a-f]{64}$/)

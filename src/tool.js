@@ -17,6 +17,7 @@ import {
   toolErrorText,
   withSessionLock,
 } from './commands.js'
+import { explain } from './observation.js'
 
 export const TOOL_NAME = 'intent_alignment'
 
@@ -111,6 +112,21 @@ const GUIDANCE = [
   'Skip intent_alignment for greetings, explanations, and rounds with no change. Never present a guess or an AI check as a user decision, and never use it to confirm, reject, edit, remove, undo, restart, or switch modes.',
 ].join(' ')
 
+const PILOT_GUIDANCE = [
+  'Use intent_alignment only when the user asks to record requirements, when a clear deliverable is being started, when a key constraint must survive across steps, or when direction clearly changes. Simple tasks go directly. Skip greetings, pure explanations, small edits and ordinary questions without calling it. Do not wake, retry or schedule another turn merely to fill records.',
+  'Check checkable facts first; never invent unknowns. For a deliverable, read current intent and, if no goal exists, propose once before acting on an assumption. Keep goal to the deliverable name only (no scope, constraints, format or acceptance text); put each positive scope or sub-result in outcome (including "only checked rows"); put each prohibition, exclusion or invariant in its own boundary; phrase criteria against the current scope, without naming rows, code, files, phone numbers or sample counts. Create only request- or fact-supported items; a goal-only draft is valid. Ask one key user-owned question if ambiguity changes direction.',
+  'New items contain only kind and text. Patch existing items only by id with the difference; changing one item leaves every other item as written. AI-created items are tentative and unconfirmed. A proposal is not acceptance, ack is not execution, a check is only an AI-reported claim, and a reminder or readback is not user confirmation. Never confirm, edit, remove, undo, restart or switch modes for the user. Label AI-filled source:verified only as "AI provided a source".',
+  'When the user corrects intent, read first and acknowledge the correction before proposing a new understanding. State in impact what stops, what stays and how existing work is affected. A user edit to one item changes only that item; do not rewrite, tighten, reframe or reformat any other item. If another item should change, leave it untouched and say so for the user to decide. Other work may still follow the old requirement; check through the existing channel and do not claim it stopped.',
+  'For delivered feedback use respond with feedbackId and impact, not ack. Explain what stops, what stays and what still needs verification. Put report.feedbackId inside report when following up and verify the result separately; a response is not execution, and feedback is not approval. If a new operation affects the user while a response is pending, report it as a separate operation now.',
+  'Read first and verify after writing. After propose, ack or check, call read and claim saved only if readback shows it; if not shown after failure or re-read, do not wake or retry indefinitely and do not alter existing data, say plainly it is not yet recorded and manual entry can be used. Check acceptance criteria only when criteria exist and delivery is at hand, using concrete evidence for met/missed. Report partial or unknown outcomes honestly; a success message does not prove saved data. Claims are AI-reported, not independently verified.',
+  'If read shows a goal already exists (including user-written, old or inherited), skip first creation; when scope, boundaries or assumptions change, propose only the difference. Use each action\'s latest baseRev, contentRev and directionRev from read; directionRev is optional only before any direction data exists. Report/respond/check shapes and topic fields stay exact. Reuse stable topic keys; keep statements short and plain in the user\'s language; label predictions and examples; skip routine activity.',
+  'Before possible loss, disclosure, spending or crossing a boundary, report the plan and consequence. Pause that action for the actual decision and required approvals even when recording fails. Dangerous operations still require the user\'s own decision.',
+  'Use these exact field shapes and omit anything not listed: read {"action":"read"}; propose action,baseRev,items; ack action,baseRev,contentRev,changeId,impact; check action,baseRev,contentRev,directionRev (when direction data exists),checks; report action,baseRev,contentRev,directionRev,report (all topic fields nested); respond action,baseRev,contentRev,directionRev,feedbackId,impact. On a version conflict, re-read at most once and retry propose at most once only if that re-read shows no goal and the task is unchanged; if a concurrent write created a goal, stop first creation immediately. If arguments are malformed, follow the stated error shape and make at most one corrected retry; if it still fails, stop and say the call could not be completed.',
+  'Questioning modes: deep — check existing conventions, then ask one next impactful user-owned question at a time (scope, acceptance example) and challenge contradictions; balance — keep existing formats, ask only the key user-owned question with a recommendation, and never ask about file libraries or function names; low — follow conventions for reversible details and mark assumptions as AI tentative, but still confirm before a scope or data-disclosure change or an irreversible act, never defaulting to full data or permission. In every mode, do not repeat confirmed answers, act when enough is known, and pause only the affected action while a key question is unanswered. Confirming or editing items in the dsh-myintent pane is not host tool approval and does not answer an existing question card. A mode change never changes confirmed needs, grants permission, restarts work or wakes an idle session.',
+  'Keep private reasoning, raw logs, commands, paths, secrets, personal details and internal implementation or routing details out of user-facing replies and tool fields; use neutral wording. Write impact plainly so a non-specialist can judge what stops, what stays and what may be lost.',
+  'When a reminder says requirements may have changed, re-read the current user input and relevant work first; do not treat old checks as current evidence and keep unaffected constraints. When it says an operation may be incomplete, verify the relevant result; if you cannot, state what was attempted and what remains unknown, and never claim completion. Use returned advice only as review-status metadata, never as user confirmation; checks marked unverified remain unverified.',
+].join(' ')
+
 function isPlainObject(value) {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) return false
   const proto = Object.getPrototypeOf(value)
@@ -174,13 +190,15 @@ function readStateForTool(ctx, projectionHandle, exec) {
   if (agent === undefined) throw new Error('dsh-myintent requires a session.')
   const auth = authorizeAgent(ctx, agent)
   if (!auth.ok) throw new Error(auth.text)
-  let state
+  let raw
   try {
-    state = projectionHandle.stateOf(agent.session)
+    raw = projectionHandle.stateOf(agent.session)
   } catch {
     throw new Error(HOST_ERROR_TEXT.unavailable)
   }
-  return { agent, state }
+  const wrapped = isPlainObject(raw) && isPlainObject(raw.core) && isPlainObject(raw.watch) ? raw : undefined
+  const state = wrapped === undefined ? raw : wrapped.core
+  return { agent, state, ...(wrapped === undefined ? {} : { snapshot: wrapped }) }
 }
 
 function readPayload(state) {
@@ -214,6 +232,22 @@ function readPayload(state) {
   }
 }
 
+function readPilotPayload(snapshot) {
+  const explained = explain(snapshot.core, snapshot.watch)
+  const payload = readPayload(snapshot.core)
+  payload.checks = explained.checks
+  if (explained.checksBlocked) payload.checksBlocked = true
+  else delete payload.checksBlocked
+  payload.advice = {
+    ...explained.advice,
+    priorClaims: explained.advice.priorClaims.map(claim => ({
+      criterionId: claim.criterionId,
+      result: claim.result,
+    })),
+  }
+  return payload
+}
+
 function summaryMessage(action, noop) {
   if (noop) return 'No change.'
   switch (action) {
@@ -231,11 +265,28 @@ function summaryMessage(action, noop) {
   }
 }
 
-async function executeTool(ctx, projectionHandle, args, exec) {
+async function executeTool(ctx, projectionHandle, args, exec, options = {}) {
   const clean = normalizeToolArgs(args)
   if (clean.action === 'read') {
-    const { state } = readStateForTool(ctx, projectionHandle, exec)
-    return { message: JSON.stringify(readPayload(state)) }
+    const snapshotHandle = options.snapshotHandle
+    if (snapshotHandle !== undefined) {
+      const agent = exec.agent
+      if (agent === undefined) throw new Error('dsh-myintent requires a session.')
+      const auth = authorizeAgent(ctx, agent)
+      if (!auth.ok) throw new Error(auth.text)
+      let snapshot
+      try {
+        snapshot = snapshotHandle.stateOf(agent.session)
+      } catch {
+        throw new Error(HOST_ERROR_TEXT.unavailable)
+      }
+      if (!isPlainObject(snapshot) || !isPlainObject(snapshot.core) || !isPlainObject(snapshot.watch)) {
+        throw new Error(HOST_ERROR_TEXT.unavailable)
+      }
+      return { message: JSON.stringify(readPilotPayload(snapshot)) }
+    }
+    const { state, snapshot } = readStateForTool(ctx, projectionHandle, exec)
+    return { message: JSON.stringify(snapshot === undefined ? readPayload(state) : readPilotPayload(snapshot)) }
   }
   if (exec.signal?.aborted) throw new Error('Operation cancelled.')
   const initial = readStateForTool(ctx, projectionHandle, exec)
@@ -269,8 +320,10 @@ async function executeTool(ctx, projectionHandle, args, exec) {
  * @param ctx - plugin context with the tools service.
  * @param projectionHandle - awaited Session projection handle.
  */
-export function registerAlignment(ctx, projectionHandle) {
+export function registerAlignment(ctx, projectionHandle, options = {}) {
   const tools = ctx.tools ?? ctx.get('tools')
+  const pilot = options?.pilot === true || options?.evidencePilot === true
+  const snapshotHandle = options?.snapshotHandle ?? options?.handle ?? options?.observationHandle
   const definition = {
     name: TOOL_NAME,
     description: 'Read the current intent and versions; propose requirements, ack a user correction, report consequential choices or operations and their impact, respond to delivered feedback, and check acceptance criteria with evidence. User-only edits, confirmation, rejection, removal, undo, restart and mode switches are not available here.',
@@ -278,10 +331,10 @@ export function registerAlignment(ctx, projectionHandle) {
     output: OUTPUT,
     guidance: {
       order: 'TOOL_GOAL',
-      text: GUIDANCE,
+      text: pilot ? PILOT_GUIDANCE : GUIDANCE,
     },
     async execute(args, exec) {
-      return executeTool(ctx, projectionHandle, args, exec)
+      return executeTool(ctx, projectionHandle, args, exec, pilot ? { snapshotHandle } : {})
     },
   }
   ctx.effect(() => tools.register(definition), 'intent-router: tool')

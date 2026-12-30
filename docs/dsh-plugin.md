@@ -1,7 +1,7 @@
 # dsh-myintent for DeepSeek Harness (plugin)
 
 This page is the module guide for the DeepSeek Harness (DSH) plugin in this repository. The
-plugin in this repository is `dsh-myintent` 3.3.0 (MIT, targeting DeepSeek Harness
+plugin in this repository is `dsh-myintent` 3.4.0 (MIT, targeting DeepSeek Harness
 `^0.3.0-rc.5 || ^0.4.0-rc.1`). The [npm versions](https://www.npmjs.com/package/dsh-myintent?activeTab=versions)
 and [GitHub releases](https://github.com/angel291592/dsh-myintent/releases) list published artifacts.
 Match the package version to its `dsh-myintent@` tag, not the separate Skill's `v` tags. The
@@ -16,7 +16,7 @@ not require it, install it, or write `.intent/` files. Both can be present in th
 | Piece | Location | Purpose |
 |---|---|---|
 | Bundle manifest | `package.json`, `cordis.patch.yml` | Declares the DSH bundle, exports, host/client entries, locale and icon files, and a single inserted plugin row named `dsh-myintent`. |
-| Host entry | `index.js`, `src/config.js`, `src/auto-update.js`, `src/contract.js`, `src/projection.js`, `src/commands.js`, `src/tool.js`, `src/reminder.js` | Registers one session projection, one command, and one tool after the projection handle is ready, plus one conditional system-prompt section that exists only while a root session has no goal yet. It also owns the persistent `autoUpdate` preference and, when the host exposes the plugin manager, schedules background update checks. Pure ESM, no build step; the only runtime import is `@deepseek-ai/schemastery`, declared as a host-provided peer dependency. |
+| Host entry | `index.js`, `src/config.js`, `src/auto-update.js`, `src/contract.js`, `src/projection.js`, `src/observation.js`, `src/intervention.js`, `src/commands.js`, `src/tool.js`, `src/reminder.js` | Registers one session projection, one command, and one tool after the projection handle is ready, plus one conditional system-prompt section that exists only while a root session has no goal yet. It also owns the persistent `autoUpdate` preference and, when the host exposes the plugin manager, schedules background update checks. Classic mode (`evidencePilot: false`, the default) registers the original v2 projection, guidance, and first-draft reminder. The opt-in evidence pilot (available since 3.4.0) registers the v3 observation projection, pilot guidance, and the pre-step/tool-result listeners when the required host hooks are available, falling back to classic mode if registration fails. Pure ESM, no build step; the only runtime import is `@deepseek-ai/schemastery`, declared as a host-provided peer dependency. |
 | Client entry | `client.js` | A single browser factory loaded through `window.__ModuleLoader__.load`. Its `module.inject` declares `slots` and `locale`; optional services, including `configForms`, are acquired through `ctx.inject` / `ctx.get`, so a missing sidebar leaves the dock usable and reports unavailable rather than throwing. It uses React and optionally `react-dom` to portal the support card above the host layout when available, falling back to an in-place overlay. It registers the plugin settings card through an optional `ctx.inject(['slots', 'locale', 'configForms'], ...)` when the form service is available. |
 | Locale and icon | `locale/zh.json`, `locale/en.json`, `icon.svg` | Bilingual metadata (the display title is `dsh-myintent` in both languages) and a self-contained 36×36 SVG icon. |
 
@@ -235,9 +235,67 @@ records the raw request. Until a goal actually exists, the dock and pane show th
 copy only while the turn is running and switch to the neutral after-turn copy once it ends;
 neither state creates or saves a goal.
 
+### Opt-in evidence pilot (released in 3.4.0)
+
+`dsh-myintent@3.4.0` includes the optional, off-by-default pilot (`evidencePilot: false` in
+`src/config.js`); earlier releases, including 3.3.0, do not. Classic mode is unchanged.
+Enabling the pilot requires explicit configuration and a plugin reload; the plugin settings card
+shows **Try correction alerts** / **试用纠偏提醒** with the separate toggle **Try change and
+failure alerts** / **试用改口与失败提醒**, off by default, and tells the user that a reload is
+required after saving.
+If the host lacks the required hooks or pilot registration fails, the plugin falls back to classic
+mode and never claims the pilot is active.
+
+- **Reduced automatic prompting, same core rules.** Pilot mode registers the `intentRouter`
+  projection with state version `3` and `wire.summary: false`, while `core` still runs the
+  existing `src/projection.js` and `contract.decide`. The tool uses the shorter
+  `PILOT_GUIDANCE` in `src/tool.js`, which asks the model to use `intent_alignment` mainly for
+  deliverables or requirement changes while keeping the same authority, tool-shape, safety and
+  privacy rules as classic guidance. Its `read` returns review status and prior claim ids/results
+  only; prior evidence text is not exposed to the model. The conditional first-draft reminder is
+  not registered in this mode. Classic mode
+  keeps the v2 projection and state format. A session that wrote v3 pilot state should not be
+  continued with an older plugin.
+- **Read-only observation.** `src/observation.js` replays DSH session events alongside the core
+  state and keeps a bounded `watch` (at most `64` pending and settled target tool-call records in
+  total). It recognizes only `write`, `edit`, `apply_patch`, `pwsh`, `job_output`, and `job_kill`;
+  classifies completed, error, and uncertain outcomes conservatively; and records malformed,
+  duplicate, mismatched, or overflowed receipts for recognized target calls as `unknown` (unrelated
+  results with unknown call ids are ignored). A user correction marks
+  currently non-empty criteria for re-checking in the display. Previously claimed `met` or
+  `missed` results stay in the authoritative state but are shown as `unverified`, with the old
+  claims listed under `advice.priorClaims`. `advice` has the fixed shape
+  `{ v, needsReview, priorClaims, attemptIssue, unavailable }` and never changes requirements,
+  checks, receipts, guard facts, logs, or permissions. Seed/restart events reset the watch;
+  malformed watch data and incompatible or unavailable states degrade to `unavailable: true` rather
+  than guessing, while bounded inherited prefixes are consumed by count and clear when exhausted.
+  Hostile or malformed input whose content cannot be read safely also degrades to unavailable;
+  observation never turns such an error into a confident "no correction" result.
+- **Conservative next-step reminders.** When the host exposes them, `src/intervention.js` listens
+  to `tools/result` and `agent/pre-step`. It keeps only a small in-memory classification, never
+  tool input, output text, or files, and only for a tool call still pending in the projection;
+  a live classification is merged only after its matching committed settlement is observed. Each
+  pre-step awaits `next()` exactly once and, when a real requirement change or a relevant
+  failure/uncertain outcome applies, appends at most one `user` message with
+  `source.kind: 'myintent-advice'` and fixed advice text (re-check only related work; verify
+  uncertain results and state the gap). It deduplicates by review sequence and risk key and skips
+  subagents, non-root or unauthorized sessions, host/nested results, aborted steps, non-natural
+  steps, hidden tools, unavailable or incompatible state, and panel corrections that would only
+  repeat themselves. It never blocks a tool, mutates a result, retries, wakes the model, schedules
+  a timer, or writes session/plugin records. The message is advice only: a model may ignore it,
+  and no measured correction rate is claimed.
+- **Interface and evidence.** The dock and pane consume pilot `view.advice` only when the pilot is
+  enabled: stale check claims display as unverified with a review note, and prior correction or
+  failure alerts use fixed bilingual copy, without raw tool output. Turning the pilot off restores
+  the classic behavior; advice already delivered to a conversation stays in its log. Offline tests
+  cover watch replay, conservative downgrades, bounded live classification, pre-step advice
+  gating and deduplication (including real-host continuation steps without a new user message),
+  client rendering structure, the settings toggle, a temporary real workspace, and replay of
+  recorded session shapes; they do not establish a live browser, host, or model outcome.
+
 ## Interface behavior
 
-**Version 3.3.0 interface.** Source inspection and offline tests with a lightweight React tree do
+**Version 3.4.0 interface.** Source inspection and offline tests with a lightweight React tree do
 not establish live rendered pixels, contrast, or screen-reader output. [Release status](#release-status)
 records the environment and limits of the checks actually performed. The 3.0.0 interface and
 earlier are historical.
@@ -791,19 +849,19 @@ plugin screenshots were removed from the repository when the 2.0.0 interface rep
 
 ### Install and inspect
 
-The current release is `dsh-myintent@3.3.0`. It runs on DeepSeek Harness `0.4.0-rc.1` as well as
-the `0.3.0-rc.5` line and adds automatic updates through the host plugin manager plus the refreshed
-first-use support card. The conditional first-draft reminder, honest waiting copy, direction,
-feedback, and v2 behavior are unchanged.
+The current release is `dsh-myintent@3.4.0`. It runs on DeepSeek Harness `0.4.0-rc.1` as well as
+the `0.3.0-rc.5` line and adds optional correction alerts, off by default, in the plugin settings.
+The conditional first-draft reminder, honest waiting copy, direction, feedback, automatic updates,
+and v2 behavior are unchanged.
 Installation checks below are run only against a candidate built from the verified commit.
 
-Use a recoverable profile for any trial. Install 3.3.0 with
-`dsh plugin --profile <profile> add dsh-myintent@3.3.0`. To upgrade from `dsh-myintent` 3.2.0 or 3.1.0,
-install 3.3.0 in the same profile; saved records and their format are unchanged. To upgrade from 3.0.0 or earlier,
-install 3.3.0 in the same profile; saved records remain readable. To upgrade from
+Use a recoverable profile for any trial. Install 3.4.0 with
+`dsh plugin --profile <profile> add dsh-myintent@3.4.0`. To upgrade from `dsh-myintent` 3.3.0, 3.2.0, or 3.1.0,
+install 3.4.0 in the same profile; saved records and their format are unchanged. To upgrade from 3.0.0 or earlier,
+install 3.4.0 in the same profile; saved records remain readable. To upgrade from
 `dsh-intent-router` 1.x, remove the old package first
 (`dsh plugin --profile <profile> remove dsh-intent-router`), then install
-`dsh-myintent@3.3.0`. No batch migration, record rewriting, or per-conversation feature switch is
+`dsh-myintent@3.4.0`. No batch migration, record rewriting, or per-conversation feature switch is
 required. Do not install both package names together.
 
 **Uninstalling the plugin is not the same as rolling back a conversation:** uninstalling stops
@@ -816,11 +874,11 @@ on npm and in GitHub Releases as history; they predate the 3.0.0 direction featu
 overwritten. Do not edit profile files by hand or copy plugin files into DSH.
 
 1. Use a DSH profile you can restore. Confirm DSH satisfies the manifest range
-   (`^0.3.0-rc.5 || ^0.4.0-rc.1`; 3.3.0 is verified on `0.4.0-rc.1`, and earlier releases on `0.3.0-rc.5`, `0.3.0-rc.4`, and `0.3.0-rc.3`) and record the
+   (`^0.3.0-rc.5 || ^0.4.0-rc.1`; 3.4.0 is verified on `0.4.0-rc.1`, and earlier releases on `0.3.0-rc.5`, `0.3.0-rc.4`, and `0.3.0-rc.3`) and record the
    disable/uninstall path.
 2. Load only the artifact prepared and verified for that trial. Confirm the command exits 0, the
    profile dependency and bundle layer name `dsh-myintent` are present, and the installed
-   package version matches the requested release (`3.3.0`).
+   package version matches the requested release (`3.4.0`).
 3. Open a **new** conversation. Check:
     - on a first page load with empty browser storage for this site, the one-time support card
       (“We’d appreciate your support” / “希望得到您的支持”) appears; its GitHub link opens the repository in a new tab with `noopener noreferrer`,
@@ -844,6 +902,10 @@ overwritten. Do not edit profile files by hand or copy plugin files into DSH.
     - the plugin settings card shows **Automatic updates** / **自动更新**, defaults to on, and an
       explicit toggle persists across reload; when the host lacks the plugin-manager interfaces, the
       log reports automatic updates unavailable and manual update remains usable.
+    - the settings card also shows **Try correction alerts** / **试用纠偏提醒** with the switch
+      **Try change and failure alerts** / **试用改口与失败提醒**, off by default; an explicit
+      toggle persists and the card says a plugin reload is required after saving. In classic mode
+      the existing first-draft reminder and panel behavior remain available.
 4. Run foreground cases with fictional inputs: the first live request
    opens the pane at most once; existing tabs are not replaced; refresh/reopen does not replay the
    auto-open; team board, task title, terminal, and subagent tabs continue to work. Check that a
@@ -868,13 +930,15 @@ node --check index.js
 node --check client.js
 node --check src/contract.js
 node --check src/projection.js
+node --check src/observation.js
+node --check src/intervention.js
 node --check src/commands.js
 node --check src/tool.js
 node --check src/reminder.js
 node --check src/config.js
 node --check src/auto-update.js
 node --check scripts/release.mjs
-node --test test/contract.test.js test/projection.test.js test/bridge.test.js test/bundle.test.js test/auto-update.test.js
+node --test test/contract.test.js test/projection.test.js test/observation.test.js test/intervention.test.js test/bridge.test.js test/bundle.test.js test/auto-update.test.js
 node --test test/release.test.js
 npm pack --dry-run --json --ignore-scripts
 ```
@@ -883,7 +947,11 @@ The tests cover contract protection, source labels, version conflicts, idempoten
 writes, authorization and cancellation, projection replay and caching, fork behavior, tool
 correlation, locale parity, package contents, client registration, settings-card availability,
 update eligibility/scheduling/failure redaction, send-error mapping, manual
-fallback, and auto-open suppression. `test/release.test.js` builds the package from committed
+fallback, and auto-open suppression. They also cover the opt-in, off-by-default evidence pilot:
+v3 observation replay, conservative check downgrades, bounded live tool-result classification,
+pre-step advice gating and deduplication, pilot tool guidance, client rendering, and the
+separate settings toggle. The pilot is released in 3.4.0, off by default, and has no measured correction rate.
+`test/release.test.js` builds the package from committed
 raw Git blobs, so it passes only after the candidate with the new manifest is committed; use an
 independent `scripts/release.mjs build --rev <commit> --out <fresh-empty-dir>` for the release
 artifact rather than packing the working tree. These tests do not replace a real-profile or
@@ -927,7 +995,7 @@ Do not run paid model evaluations as part of a plugin check.
 
 ## Compatibility and coexistence
 
-- **DSH version.** Manifest engine is `^0.3.0-rc.5 || ^0.4.0-rc.1`; 3.3.0 is verified on `0.4.0-rc.1`, 3.2.0 is also verified on `0.4.0-rc.1`, 3.1.0 is verified on `0.3.0-rc.5`, 3.0.0
+- **DSH version.** Manifest engine is `^0.3.0-rc.5 || ^0.4.0-rc.1`; 3.4.0 is verified on `0.4.0-rc.1`, 3.3.0 and 3.2.0 are also verified on `0.4.0-rc.1`, 3.1.0 is verified on `0.3.0-rc.5`, 3.0.0
   package installation was checked on `0.3.0-rc.4`, and earlier releases on `0.3.0-rc.3`; see
   [Release status](#release-status). If the installed host rejects the version or a required
   service (`sessionProjections`, `commands`, `tools`, `systemPrompt`) is missing, the plugin should

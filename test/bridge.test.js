@@ -18,13 +18,19 @@ import {
   DRAFT_REMINDER_SECTION,
   registerDraftReminder,
 } from '../src/reminder.js'
-import { apply as applyPlugin, inject as hostInject, name as pluginName } from '../index.js'
+import { pilotDefinition } from '../src/observation.js'
+import { registerInterventions } from '../src/intervention.js'
+import { readLive } from '../src/config.js'
+import { apply as applyPlugin, Config, inject as hostInject, name as pluginName } from '../index.js'
 
 function createHost(options = {}) {
   let seq = 0
-  let state = options.state ?? createEmptyState()
+  const pilot = options.pilot === true
+  let state = options.state ?? (pilot ? pilotDefinition.init({}, 0) : createEmptyState())
+  const applyProjection = pilot ? pilotDefinition.apply : project
   const emitted = []
-  const handle = { stateOf: () => state }
+  const handle = { stateOf: () => (pilot ? state.core : state) }
+  const snapshotHandle = { stateOf: () => state }
   const calls = { injected: [], steered: [], commands: [] }
   const session = { id: 'session-1' }
   const agent = {
@@ -47,7 +53,7 @@ function createHost(options = {}) {
     const full = { seq, ...event }
     seq += 1
     emitted.push(full)
-    state = project(state, full)
+    state = applyProjection(state, full)
     return full
   }
   const registry = { commands: [], tools: [], projections: [], sections: [] }
@@ -105,8 +111,9 @@ function createHost(options = {}) {
     },
   }
   registerActions(ctx, handle)
-  registerAlignment(ctx, handle)
-  registerDraftReminder(ctx, handle)
+  if (pilot) registerAlignment(ctx, handle, { pilot: true, snapshotHandle })
+  else registerAlignment(ctx, handle)
+  if (!pilot) registerDraftReminder(ctx, handle)
   const commandDef = registry.commands[0]
   const toolDef = registry.tools[0]
   let commandCounter = 0
@@ -188,7 +195,8 @@ function createHost(options = {}) {
 
   return {
     ctx, agent, session, handle, registry, commandDef, toolDef, calls, emitted,
-    get state() { return state },
+    get state() { return pilot ? state.core : state },
+    get snapshot() { return state },
     get seq() { return seq },
     emit, startRequest, command, tool, deliver,
   }
@@ -1197,4 +1205,172 @@ test('reminder tolerates missing services, read failures, and unknown newer reco
   assert.equal(typeof returnedDisposer, 'function')
   returnedDisposer()
   assert.equal(effectDisposer, 'section disposed')
+})
+
+test('config schema keeps evidence pilot opt-in and autoUpdate volatile', () => {
+  const defaults = Config({})
+  assert.equal(readLive(defaults, 'autoUpdate'), true)
+  assert.equal(typeof defaults.autoUpdate?.get, 'function')
+  assert.equal(defaults.evidencePilot, false)
+  const chosen = Config({ autoUpdate: false, evidencePilot: true })
+  assert.equal(readLive(chosen, 'autoUpdate'), false)
+  assert.equal(chosen.evidencePilot, true)
+})
+
+test('apply registers the evidence pilot only when configured and falls back cleanly without hooks', async () => {
+  const makeCtx = (withOn) => {
+    const projections = []
+    const tools = []
+    const sections = []
+    const registered = []
+    const listeners = {}
+    const handle = {
+      stateOf: () => createEmptyState(),
+      dispose() { registered.push('dispose') },
+    }
+    const services = {
+      sessionProjections: {
+        async register(definition) {
+          projections.push(definition)
+          return handle
+        },
+      },
+      commands: { register() { return () => {} } },
+      tools: {
+        register(definition) { tools.push(definition); return () => {} },
+        get() { return tools[0] },
+      },
+      systemPrompt: {
+        getSectionOrder: () => 600,
+        section(definition) { sections.push(definition); return () => {} },
+      },
+    }
+    const ctx = {
+      commands: services.commands,
+      tools: services.tools,
+      systemPrompt: services.systemPrompt,
+      get(name) { return services[name] },
+      effect(run) { return run() },
+      ...(withOn ? {
+        on(name, listener) {
+          (listeners[name] ??= []).push(listener)
+          return () => {
+            listeners[name] = listeners[name].filter(item => item !== listener)
+          }
+        },
+      } : {}),
+    }
+    return { ctx, projections, tools, sections, handle, listeners }
+  }
+
+  const pilot = makeCtx(true)
+  await applyPlugin(pilot.ctx, { evidencePilot: true })
+  assert.equal(pilot.projections.length, 1)
+  assert.equal(pilot.projections[0].stateVersion, 3)
+  assert.equal(pilot.sections.length, 0, 'pilot mode replaces the first-draft reminder')
+  assert.match(pilot.tools[0].guidance.text, /Use intent_alignment only when the user asks to record requirements/u)
+  assert.equal(typeof pilot.listeners['agent/pre-step']?.[0], 'function')
+
+  const fallback = makeCtx(false)
+  await applyPlugin(fallback.ctx, { evidencePilot: true })
+  assert.equal(fallback.projections.length, 2, 'pilot fallback re-registers the classic projection')
+  assert.equal(fallback.projections[1].stateVersion, 2)
+  assert.equal(fallback.sections.length, 1, 'classic reminder returns with the fallback')
+  assert.match(fallback.tools[0].guidance.text, /When the user states a clear task that will produce a deliverable/u)
+
+  const classic = makeCtx(true)
+  await applyPlugin(classic.ctx, { evidencePilot: false })
+  assert.equal(classic.projections.length, 1)
+  assert.equal(classic.projections[0].stateVersion, 2)
+  assert.equal(classic.listeners['agent/pre-step'], undefined)
+})
+
+test('evidence pilot keeps AI draft semantics and conservatively downgrades old claims', async () => {
+  const host = createHost({ pilot: true })
+  assert.equal(host.registry.sections.length, 0)
+  host.startRequest('给订单页做一份导出方案，只导出勾选行，不含手机号，不写代码')
+  const firstRead = JSON.parse((await host.tool({ action: 'read' })).value.message)
+  assert.equal(firstRead.hasRequest, true)
+  assert.deepEqual(firstRead.items, [])
+  assert.equal(firstRead.advice.v, 1)
+  assert.equal(firstRead.advice.needsReview, false)
+  assert.equal(firstRead.advice.unavailable, false)
+  const items = [
+    { kind: 'goal', text: '给订单页出导出方案' },
+    { kind: 'outcome', text: '只导出勾选行' },
+    { kind: 'boundary', text: '不含手机号' },
+    { kind: 'boundary', text: '不写代码' },
+    { kind: 'criterion', text: '用样例核对当前导出范围和列是否符合要求' },
+  ]
+  const proposed = await host.tool({ action: 'propose', baseRev: firstRead.rev, items }, { callId: 'pilot-propose' })
+  assert.equal(proposed.ok, true)
+  const afterDraft = JSON.parse((await host.tool({ action: 'read' })).value.message)
+  assert.deepEqual(afterDraft.items.map(item => item.kind), items.map(item => item.kind))
+  assert.equal(afterDraft.items.every(item => item.source === 'ai' && item.locked === false), true)
+  assert.equal(afterDraft.proposals.length, 0)
+  const criterionId = afterDraft.items.find(item => item.kind === 'criterion').id
+  const checked = await host.tool({
+    action: 'check', baseRev: afterDraft.rev, contentRev: afterDraft.contentRev,
+    checks: [{ criterionId, result: 'met', evidence: '样例核对当前范围和列符合要求' }],
+  }, { callId: 'pilot-check' })
+  assert.equal(checked.ok, true)
+  const verified = JSON.parse((await host.tool({ action: 'read' })).value.message)
+  assert.equal(verified.checks.find(check => check.criterionId === criterionId).result, 'met')
+  assert.equal(verified.advice.needsReview, false)
+  assert.deepEqual(verified.advice.priorClaims, [])
+
+  host.emit({
+    type: 'user/message',
+    data: {
+      id: 'human-2', role: 'user', content: [{ type: 'text', text: '改为导出全部订单' }], source: { kind: 'user' },
+    },
+  })
+  const changed = JSON.parse((await host.tool({ action: 'read' })).value.message)
+  const degraded = changed.checks.find(check => check.criterionId === criterionId)
+  assert.equal(degraded.result, 'unverified')
+  assert.equal(degraded.revision, host.state.contentRev)
+  assert.equal(degraded.evidence, undefined)
+  assert.equal(changed.advice.needsReview, true)
+  assert.deepEqual(changed.advice.priorClaims, [{ criterionId, result: 'met' }])
+  assert.equal(host.state.checks.find(check => check.criterionId === criterionId).result, 'met',
+    'pilot view downgrades without overwriting the stored claim')
+  assert.equal(host.state.items.length, items.length, 'viewing changes does not rewrite items')
+  validate(host.state)
+})
+
+test('evidence pilot reports indirect operation failure and missing receipts without exposing tool data', async () => {
+  const host = createHost({ pilot: true })
+  host.startRequest('整理合同，不要丢失签名')
+  const before = host.state
+  host.emit({
+    type: 'tool/call',
+    data: { callId: 'write-1', name: 'write', arguments: '{"path":"secret.txt"}', turn: 0, step: 0 },
+  })
+  host.emit({
+    type: 'tool/result',
+    data: {
+      turn: 0, step: 0, isError: true, error: { message: 'hidden failure detail' },
+      message: { role: 'tool', toolCallId: 'write-1', isError: true, source: { kind: 'tool', callId: 'write-1' }, content: [] },
+    },
+  })
+  const failed = JSON.parse((await host.tool({ action: 'read' })).value.message)
+  assert.equal(failed.advice.attemptIssue, 'error')
+  assert.equal(JSON.stringify(failed).includes('secret.txt'), false)
+  assert.equal(JSON.stringify(failed).includes('hidden failure detail'), false)
+  assert.equal(host.state.rev, before.rev)
+  assert.equal(host.state.contentRev, before.contentRev)
+
+  const missing = createHost({ pilot: true })
+  missing.startRequest()
+  missing.emit({
+    type: 'tool/call',
+    data: { callId: 'write-2', name: 'write', arguments: '{}', turn: 0, step: 0 },
+  })
+  missing.emit({ type: 'step/end', data: { turn: 0, step: 0 } })
+  const unknown = JSON.parse((await missing.tool({ action: 'read' })).value.message)
+  assert.equal(unknown.advice.attemptIssue, 'unknown')
+  const unavailable = pilotDefinition.wire.view(pilotDefinition.init({ isSeeded: false }, 1))
+  assert.equal(unavailable.advice.unavailable, true)
+  assert.equal(unavailable.advice.attemptIssue, 'unknown')
+  assert.deepEqual(unavailable.checks, [])
 })
